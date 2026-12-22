@@ -747,7 +747,7 @@
         el.replaceWith(div);
       }
     });
-    if (!$('#mit-anhang').checked) kopie.querySelector('.anhang')?.remove();
+    if (!$('#mit-anhang').checked) kopie.querySelectorAll('.anhang').forEach(x => x.remove());
     const css = [...document.styleSheets].flatMap(s => [...s.cssRules].map(r => r.cssText)).join('\n');
     return `<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(c.name || 'Charakterbogen')}</title><style>${css}</style></head>
 <body><main><p class="nichtdrucken"><button class="primaer" onclick="print()">Drucken / als PDF speichern</button></p>${kopie.outerHTML}</main></body></html>`;
