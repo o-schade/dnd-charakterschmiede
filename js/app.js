@@ -556,7 +556,8 @@
       <div class="zeile">${feld('Name (z. B. Perle)', '<input type="text" id="eigenes-item">')}${feld('Wert in GM', '<input type="number" min="0" step="0.01" inputmode="decimal" id="eigener-wert">', 'schmal')}<button data-act="eigen-item">Hinzufügen</button></div>`);
     const zeilen = R.uniq(b.inv.items.map(i => i.name)).map(n => {
       const g = DB.gegenstandMap.get(n), menge = b.inv.items.filter(i => i.name === n).reduce((x, i) => x + i.menge, 0);
-      return `<div class="eintrag"><span>${g ? (R.BUENDEL[n] ? itemText(g, R.bezeichnung(n, menge)) : (menge > 1 ? menge + ' × ' : '') + itemText(g)) : esc(R.bezeichnung(n, menge))}</span></div>`;
+      const inhalt = R.paketInhalt(n);
+      return `<div class="eintrag"><span>${g ? (R.BUENDEL[n] ? itemText(g, R.bezeichnung(n, menge)) : (menge > 1 ? menge + ' × ' : '') + itemText(g)) : esc(R.bezeichnung(n, menge))}${inhalt ? `<small class="inhalt">Enthält: ${esc(inhalt)}</small>` : ''}</span></div>`;
     }).join('');
     out += karte('Inventar', `<p class="klein">Die RK rechnet automatisch mit der besten Rüstung, mit der du geübt bist, und mit deinem Schild.</p>
       <div class="zeile"><strong>RK ${b.aus.rk}</strong></div>

@@ -194,3 +194,4 @@ table.rtab th { font-size: inherit; text-transform: none; }
 .blatt .munreihe input.munzahl { width: 4rem; flex: none; text-align: center; }
 .munreihe .munknopf { flex: none; width: 2rem; padding: 2px 0; }
 @media print { .munknopf { display: none; } }
+.eintrag small.inhalt { display: block; margin: .15rem 0 0; }
