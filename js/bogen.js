@@ -43,7 +43,18 @@
     const spMerkmale = [sopt ? `${sp.wahlName}: ${sopt.name} – ${sopt.text}` : '', ...(sp?.merkmale || []).filter(m => (m.ab || 1) <= b.stufe).map(m => `${m.name}: ${m.text}`)].filter(Boolean).join('\n');
     const talente = b.talente.map(x => `${x.name} (${x.quelle})`).join('\n');
     const getragen = new Set([...(c.angelegt.getragen || []), b.aus.ruestung?.name, b.aus.schild ? 'Schild' : '']);
-    const inventar = b.inv.items.map(i => `${getragen.has(i.name) ? '● ' : ''}${R.bezeichnung(i.name, i.menge)}${i.notiz ? ` (${i.notiz})` : ''}`).join('\n');
+    // Munition steht in einem eigenen Feld mit Stückzahl, damit man im Spiel mitzählen kann.
+    const istMunition = name => DB.gegenstandMap.get(name)?.typ === 'Munition' || /^(Pfeile|Bolzen|Munition)\b/.test(name);
+    const vorrat = new Map();
+    b.inv.items.filter(i => istMunition(i.name)).forEach(i => vorrat.set(i.name, (vorrat.get(i.name) || 0) + i.menge * (R.BUENDEL[i.name] || 1)));
+    const munition = [...vorrat].slice(0, 3);
+    while (munition.length < 3) munition.push(null);
+    const munZeilen = munition.map((m, i) => m
+      ? { nk: `mun-n-${m[0]}`, name: m[0], zk: `mun-z-${m[0]}`, zahl: m[1] }
+      : { nk: `mun-n${i}`, name: '', zk: `mun-z${i}`, zahl: '' });
+    const schritt = (d, titel) => `<button type="button" class="munknopf nichtdrucken" data-mun="${d}" aria-label="${titel}">${d < 0 ? '−' : '+'}</button>`;
+    const imFeld = new Set(munition.filter(Boolean).map(m => m[0]));
+    const inventar = b.inv.items.filter(i => !imFeld.has(i.name)).map(i => `${getragen.has(i.name) ? '● ' : ''}${R.bezeichnung(i.name, i.menge)}${i.notiz ? ` (${i.notiz})` : ''}`).join('\n');
     const km = Math.max(0, b.inv.muenzen);
     const ruestUeb = { leicht: 'Leichte', mittel: 'Mittelschwere', schwer: 'Schwere', schild: 'Schilde' };
     const waffUeb = { einfach: 'Einfache Waffen', kriegs: 'Kriegswaffen', kriegsFinesseLeicht: 'Kriegswaffen (Finesse/Leicht)', kriegsLeicht: 'Kriegswaffen (Leicht)', kriegsFern: 'Fernkampf-Kriegswaffen' };
@@ -144,7 +155,15 @@
       const rest = [
         t('aussehen', [c.alter && 'Alter: ' + c.alter, c.groesseText && 'Größe: ' + c.groesseText, c.gewicht && 'Gewicht: ' + c.gewicht, c.aussehen].filter(Boolean).join('\n'), 655, 52, 278, 112),
         t('geschichte', c.geschichte, 655, 218, 278, 220), e('gesinnung', c.gesinnung, 657, 462, 272, 19),
-        t('sprachen', b.sprachen.join(', '), 655, 542, 278, 56), t('inventar', inventar, 655, 650, 278, 278),
+        t('sprachen', b.sprachen.join(', '), 655, 542, 278, 56), t('inventar', inventar, 655, 650, 278, 188),
+        `<div class="of muntitel" style="${ort(655, 841, 278, 18)}">Munition</div>` + munZeilen.map((m, i) => {
+          const y = 862 + i * 23;
+          return `<div class="munzeile" style="${ort(655, y, 278, 21)}">${['nk', 'zk'].map((art, j) => {
+            const key = m[art], v = wert(key, j ? m.zahl : m.name);
+            const feld = `<input class="of ${j ? 'mitte munzahl' : 'munname'}${geaendert(key)}" data-bogen="${esc(key)}" aria-label="${j ? 'Munition: Anzahl' : 'Munition: Art'}" value="${esc(v)}"${j ? ' inputmode="numeric"' : ''}>`;
+            return j ? schritt(-1, 'Eins weniger') + feld + schritt(1, 'Eins mehr') : feld;
+          }).join('')}</div>`;
+        }).join(''),
         [0, 1, 2].map(i => e('attune' + i, '', 690, 952 + i * 32, 238, 20)).join(''),
         [['km', km % 10], ['sm', Math.floor(km % 100 / 10)], ['em', 0], ['gm', Math.floor(km / 100)], ['pm', 0]].map(([key, v], i) => e(key, v, 659 + i * 56.4, 1122, 44, 28, 'mitte')).join('')
       ].join('');
@@ -195,6 +214,7 @@
       <div class="zwei">
         ${t('inventar', inventar, 'Ausrüstung (● angelegt)', Math.max(12, b.inv.items.length + 2))}
         <div>
+          <div class="kasten"><h4>Munition</h4>${munZeilen.map(m => `<div class="munreihe"><input data-bogen="${esc(m.nk)}" aria-label="Munition: Art" value="${esc(wert(m.nk, m.name))}">${schritt(-1, 'Eins weniger')}<input class="munzahl" inputmode="numeric" data-bogen="${esc(m.zk)}" aria-label="Munition: Anzahl" value="${esc(wert(m.zk, m.zahl))}">${schritt(1, 'Eins mehr')}</div>`).join('')}</div>
           <div class="kasten"><h4>Münzen</h4><div class="breihe">${f('km', km % 10, 'KM')}${f('sm', Math.floor(km % 100 / 10), 'SM')}${f('em', 0, 'EM')}${f('gm', Math.floor(km / 100), 'GM')}${f('pm', 0, 'PM')}</div></div>
           ${t('attune', '', 'Eingestimmte magische Gegenstände (max. 3)', 3)}
           ${t('aussehen', [c.alter && 'Alter: ' + c.alter, c.groesseText && 'Größe: ' + c.groesseText, c.gewicht && 'Gewicht: ' + c.gewicht, c.aussehen].filter(Boolean).join('\n'), 'Aussehen', 5)}
@@ -227,6 +247,16 @@
   // Welche Anhänge gedruckt werden; bleibt beim Neuzeichnen erhalten.
   const druck = { 'mit-anhang': true, 'mit-zauber': true };
   document.addEventListener('change', e => { if (e.target.id in druck) druck[e.target.id] = e.target.checked; });
+
+  // − und + zählen die Munition herunter oder hoch.
+  document.addEventListener('click', e => {
+    const knopf = e.target.closest('[data-mun]');
+    if (!knopf) return;
+    const feld = knopf.parentElement.querySelector('.munzahl');
+    feld.value = Math.max(0, (parseInt(feld.value, 10) || 0) + Number(knopf.dataset.mun));
+    feld.classList.add('geaendert');
+    feld.dispatchEvent(new Event('input', { bubbles: true }));
+  });
 
   const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split(/\n{2,}/).map(absatz).join('');
 
