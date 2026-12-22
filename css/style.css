@@ -160,3 +160,8 @@ details.erkl summary { cursor: pointer; font-weight: 600; }
 /* Die Zauber beginnen immer auf einem neuen Blatt. page-break-before brauchen ältere Browser und Safari. */
 @media screen { .blatt.zauberseite { margin-top: 3rem; } }
 @media print { .bogen > .blatt.zauberseite { break-before: page; page-break-before: always; } .bogen > .blatt:has(+ .zauberseite) { break-after: page; page-break-after: always; } }
+
+/* Trennlinien zwischen den Zaubergraden */
+.spaltentext h4.zgrad { border-top: 1px solid #555; margin: .8em 0 .3em; padding-top: .3em; font-size: 13px; break-after: avoid; }
+.blatt.original .gradlinie { position: absolute; border-top: 1px solid #333; pointer-events: none; }
+.blatt tr.neuer-grad td { border-top: 1px solid #333; }

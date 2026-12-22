@@ -58,7 +58,7 @@
       }).join('')}</div>
       ${b.plaetze.pakt ? '<p class="klein">○ Zauberplatz · ◇ Paktmagie-Platz (kurze Rast)</p>' : ''}
       <table class="ztab"><thead><tr><th>Grad</th><th>Zauber</th><th>Zeit</th><th>Reichweite</th><th>K/R/M</th><th>Notiz</th></tr></thead><tbody>
-      ${zauber.map(z => `<tr><td>${z.d?.stufe || 'ZT'}</td><td>${esc(z.name)}</td><td>${esc(z.d?.zeit)}</td><td>${esc(z.d?.reichweite)}</td><td>${[z.d?.konz && 'K', z.d?.ritual && 'R', /\bM\b/.test(z.d?.komponenten) && 'M'].filter(Boolean).join(' ')}</td><td><input data-bogen="zn-${esc(z.name)}" value="${esc(wert('zn-' + z.name, z.immer ? `stets (${z.quelle})` : z.quelle))}"></td></tr>`).join('')}
+      ${zauber.map((z, i) => `<tr${i && (z.d?.stufe ?? 0) !== (zauber[i - 1].d?.stufe ?? 0) ? ' class="neuer-grad"' : ''}><td>${z.d?.stufe || 'ZT'}</td><td>${esc(z.name)}</td><td>${esc(z.d?.zeit)}</td><td>${esc(z.d?.reichweite)}</td><td>${[z.d?.konz && 'K', z.d?.ritual && 'R', /\bM\b/.test(z.d?.komponenten) && 'M'].filter(Boolean).join(' ')}</td><td><input data-bogen="zn-${esc(z.name)}" value="${esc(wert('zn-' + z.name, z.immer ? `stets (${z.quelle})` : z.quelle))}"></td></tr>`).join('')}
       </tbody></table></div>`;
 
 
@@ -129,7 +129,8 @@
       const verbinde = f => b.zauberwerte.map(f).join(' / ');
       const zauberZeilen = n => Array.from({ length: 30 }, (_, i) => {
         const j = n * 30 + i, z = zauber[j], d = z?.d, y = 294 + i * 30.93;
-        return e(`sg${j}`, z ? d?.stufe || 'ZT' : '', 28, y - 4, 32, 17, 'mitte klein') + e(`sn${j}`, z?.name || '', 68, y - 4, 172, 17, 'klein') +
+        const neuerGrad = z && i > 0 && (d?.stufe ?? 0) !== (zauber[j - 1]?.d?.stufe ?? 0);
+        return (neuerGrad ? `<i class="gradlinie" style="${ort(28, y - 18.5, 594, 0)}"></i>` : '') + e(`sg${j}`, z ? d?.stufe || 'ZT' : '', 28, y - 4, 32, 17, 'mitte klein') + e(`sn${j}`, z?.name || '', 68, y - 4, 172, 17, 'klein') +
           e(`sz${j}`, (d?.zeit || '').replace(/(,| oder ).*$/, ''), 245, y - 4, 50, 17, 'winzig') + e(`sr${j}`, d?.reichweite || '', 300, y - 4, 66, 17, 'winzig') +
           k(`sk${j}`, !!d?.konz, 385, y, 'Konzentration') + k(`sri${j}`, !!d?.ritual, 420, y, 'Ritual') + k(`sm${j}`, /\bM\b/.test(d?.komponenten || ''), 455, y, 'Material') +
           (z ? e('zn-' + z.name, z.immer ? `stets (${z.quelle})` : z.quelle, 484, y - 4, 138, 17, 'winzig') : e(`sx${j}`, '', 484, y - 4, 138, 17, 'winzig'));
@@ -212,7 +213,7 @@
     ${zauber.some(z => z.d) ? `<div class="blatt anhang zauberseite">
       <h2>Anhang: Zaubertricks & Zauber <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
-        ${zauber.filter(z => z.d).sort((x, y) => x.d.stufe - y.d.stufe || x.name.localeCompare(y.name, 'de')).map(z => `<article><h5>${esc(z.name)} <small>${esc(z.d.kopf)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>${md(z.d.text)}</article>`).join('')}
+        ${zauber.filter(z => z.d).map((z, i, alle) => `${z.d.stufe !== alle[i - 1]?.d.stufe ? `<h4 class="zgrad">${z.d.stufe ? `${z.d.stufe}. Grad` : 'Zaubertricks'}</h4>` : ''}<article><h5>${esc(z.name)} <small>${esc(z.d.kopf)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>${md(z.d.text)}</article>`).join('')}
       </div>
     </div>` : ''}
     </div>`;
