@@ -596,7 +596,15 @@
     return out;
   }
 
-  window.R = { BUENDEL, bezeichnung,
+  // Inhalt von Ausrüstungspaketen, aus dem Gegenstandstext gelesen.
+  const ZAHLWORT = { zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10 };
+  function paketInhalt(name) {
+    const g = DB.gegenstandMap.get(name);
+    const m = /(?:enthält folgende Gegenstände:|^Zur [^ ]+ gehören)\s+([^.]+)\./.exec((g?.text || g?.info || '').replace(/\s+/g, ' ').trim());
+    return m ? m[1].replace(/ und (?=[^,]+$)/, ', ').replace(/(^|, )(zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn) /g, (_, a, z) => `${a}${ZAHLWORT[z]} `) : '';
+  }
+
+  window.R = { paketInhalt, BUENDEL, bezeichnung,
     DB, buildDB, herkunftstalente, talentOptionen, kanon, klasse, spezies, hintergrund, gesamtstufe, uebungsbonus, mod, vz, uniq, ASI_STUFEN, stilPlaetze, talentListe,
     attribute, boostErlaubt, fertigkeitsquellen, geuebteFertigkeiten, expertisePlaetze, werkzeuge, ruestungsuebungen, sprachen, inventar, geld, preis,
     startStufenGeld, trefferpunkte, zauberInfo, zauberliste, immerVorbereitet, plaetze, alleZauber, maxGrad, alleListen, merkmale, berechne,

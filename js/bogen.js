@@ -53,7 +53,7 @@
       : { nk: `mun-n${i}`, name: '', zk: `mun-z${i}`, zahl: '' });
     const schritt = (d, titel) => `<button type="button" class="munknopf nichtdrucken" data-mun="${d}" aria-label="${titel}">${d < 0 ? '−' : '+'}</button>`;
     const imFeld = new Set(munition.filter(Boolean).map(m => m[0]));
-    const inventar = b.inv.items.filter(i => !imFeld.has(i.name)).map(i => `${R.bezeichnung(i.name, i.menge)}${i.notiz ? ` (${i.notiz})` : ''}`).join('\n');
+    const inventar = b.inv.items.filter(i => !imFeld.has(i.name)).map(i => `${R.bezeichnung(i.name, i.menge)}${i.notiz ? ` (${i.notiz})` : ''}${R.paketInhalt(i.name) ? `: ${R.paketInhalt(i.name)}` : ''}`).join('\n');
     const km = Math.max(0, b.inv.muenzen);
     const ruestUeb = { leicht: 'Leichte', mittel: 'Mittelschwere', schwer: 'Schwere', schild: 'Schilde' };
     const waffUeb = { einfach: 'Einfache Waffen', kriegs: 'Kriegswaffen', kriegsFinesseLeicht: 'Kriegswaffen (Finesse/Leicht)', kriegsLeicht: 'Kriegswaffen (Leicht)', kriegsFern: 'Fernkampf-Kriegswaffen' };
