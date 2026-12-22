@@ -125,7 +125,8 @@ details.erkl summary { cursor: pointer; font-weight: 600; }
   .kasten table td:nth-child(4) { font-size: 7.5px; }
   .battr, .kasten, article, tr { break-inside: avoid; }
   .anhang .kasten, article { break-inside: auto; }
-  body:has(#mit-anhang:not(:checked)) .anhang { display: none; }
+  body:has(#mit-anhang:not(:checked)) .anhang:not(.zauberseite) { display: none; }
+  body:has(#mit-zauber:not(:checked)) .zauberseite { display: none; }
   body:has(#mit-anhang:not(:checked)) .blatt:has(+ .anhang) { break-after: auto; }
   input.geaendert, textarea.geaendert { background: transparent !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -177,3 +178,4 @@ table.rtab th { font-size: inherit; text-transform: none; }
   @page bogenblatt { margin: 0; }
   .bogen > .blatt.original, .bogen > .blatt.original:first-child { page: bogenblatt; width: 100%; height: 100vh; aspect-ratio: auto; margin: 0; overflow: hidden; }
 }
+@media print { body:has(#mit-zauber:not(:checked)) .bogen > .blatt:has(+ .zauberseite) { break-after: auto; page-break-after: auto; } }
