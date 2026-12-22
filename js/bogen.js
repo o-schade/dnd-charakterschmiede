@@ -43,7 +43,7 @@
     const spMerkmale = [sopt ? `${sp.wahlName}: ${sopt.name} – ${sopt.text}` : '', ...(sp?.merkmale || []).filter(m => (m.ab || 1) <= b.stufe).map(m => `${m.name}: ${m.text}`)].filter(Boolean).join('\n');
     const talente = b.talente.map(x => `${x.name} (${x.quelle})`).join('\n');
     const getragen = new Set([...(c.angelegt.getragen || []), b.aus.ruestung?.name, b.aus.schild ? 'Schild' : '']);
-    const inventar = b.inv.items.map(i => `${getragen.has(i.name) ? '● ' : ''}${i.menge > 1 ? i.menge + ' × ' : ''}${i.name}${i.notiz ? ` (${i.notiz})` : ''}`).join('\n');
+    const inventar = b.inv.items.map(i => `${getragen.has(i.name) ? '● ' : ''}${R.bezeichnung(i.name, i.menge)}${i.notiz ? ` (${i.notiz})` : ''}`).join('\n');
     const km = Math.max(0, b.inv.muenzen);
     const ruestUeb = { leicht: 'Leichte', mittel: 'Mittelschwere', schwer: 'Schwere', schild: 'Schilde' };
     const waffUeb = { einfach: 'Einfache Waffen', kriegs: 'Kriegswaffen', kriegsFinesseLeicht: 'Kriegswaffen (Finesse/Leicht)', kriegsLeicht: 'Kriegswaffen (Leicht)', kriegsFern: 'Fernkampf-Kriegswaffen' };
