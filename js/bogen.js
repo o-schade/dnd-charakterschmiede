@@ -206,18 +206,22 @@
     <div class="blatt anhang">
       <h2>Anhang: Regeltexte <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
-        ${merkmale.map(m => `<article><h5>${esc(m.name)} <small>${esc(m.quelle)}</small></h5>${md(m.text)}</article>`).join('')}
-        ${R.uniq(b.talente.map(x => x.name)).map(n => `<article><h5>${esc(n)} <small>Talent</small></h5>${md(DB.talentMap.get(n)?.text || '')}</article>`).join('')}
+        ${merkmale.map(m => artikel(`<h5>${esc(m.name)} <small>${esc(m.quelle)}</small></h5>`, md(m.text))).join('')}
+        ${R.uniq(b.talente.map(x => x.name)).map(n => artikel(`<h5>${esc(n)} <small>Talent</small></h5>`, md(DB.talentMap.get(n)?.text || ''))).join('')}
       </div>
     </div>
     ${zauber.some(z => z.d) ? `<div class="blatt anhang zauberseite">
       <h2>Anhang: Zaubertricks & Zauber <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
-        ${zauber.filter(z => z.d).map((z, i, alle) => `${z.d.stufe !== alle[i - 1]?.d.stufe ? `<h4 class="zgrad">${z.d.stufe ? `${z.d.stufe}. Grad` : 'Zaubertricks'}</h4>` : ''}<article><h5>${esc(z.name)} <small>${esc(z.d.kopf)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>${md(z.d.text)}</article>`).join('')}
+        ${zauber.filter(z => z.d).map((z, i, alle) => artikel(
+          (z.d.stufe !== alle[i - 1]?.d.stufe ? `<h4 class="zgrad${i ? '' : ' erste'}">${z.d.stufe ? `${z.d.stufe}. Grad` : 'Zaubertricks'}</h4>` : '') +
+          `<h5>${esc(z.name)} <small>${esc(z.d.kopf)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>`, md(z.d.text))).join('')}
       </div>
     </div>` : ''}
     </div>`;
   }
+  // Überschrift und erster Absatz bleiben zusammen; auch sonst wird kein Absatz über Spalten oder Seiten geteilt.
+  const artikel = (kopf, text) => `<article>${/^<p>/.test(text) ? text.replace(/^<p>[\s\S]*?<\/p>/, p => `<div class="zusammen">${kopf}${p}</div>`) : kopf + text}</article>`;
   const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, ' ')}</p>`).join('');
 
   // Lange Texte so weit verkleinern, dass sie in ihr Feld auf dem Bogen passen.
