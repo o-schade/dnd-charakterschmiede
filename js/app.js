@@ -524,7 +524,7 @@
   const korb = (liste, pfad) => liste.map((p, i) => `<div class="eintrag"><span>${esc(p.name)}</span>
     <input type="number" min="1" value="${p.menge}" data-menge="${pfad}.${i}" id="m-${pfad}-${i}">
     ${pfad === 'kauf' ? `<label class="klein"><input type="checkbox" data-geschenkt="${i}" id="g-${i}"${p.geschenkt ? ' checked' : ''}> geschenkt/gefunden</label>` : ''}
-    <em>${p.geschenkt ? '—' : R.geld(R.preis(p.name) * p.menge)}</em><button data-act="weg" data-pfad="${pfad}" data-i="${i}">×</button></div>`).join('');
+    <em>${p.geschenkt ? '—' : R.geld((p.km ?? R.preis(p.name)) * p.menge)}</em><button data-act="weg" data-pfad="${pfad}" data-i="${i}">×</button></div>`).join('');
 
   const angelegt = (b, n) => {
     const art = DB.gegenstandMap.get(n)?.ruestung?.kat;
@@ -564,7 +564,9 @@
         <p class="klein">Magische Gegenstände nach Absprache mit dem SL als „geschenkt“ hinzufügen.</p>`);
     }
     out += karte('Einkaufen', `<div class="zaehler ${b.inv.muenzen >= 0 ? 'ok' : 'offen'}">Geldbörse: ${R.geld(b.inv.muenzen)}</div>${korb(c.kauf, 'kauf')}${gegenstandsSuche('shop', 'kaufen')}
-      <div class="zeile">${feld('Eigener Gegenstand (z. B. magischer Fund)', '<input type="text" id="eigenes-item">')}<button data-act="eigen-item">Hinzufügen</button></div>`);
+      <h4>Materialkomponente oder eigener Gegenstand</h4>
+      <p class="klein">Kostenlose Materialkomponenten ersetzt ein Zauberfokus oder ein Materialkomponentenbeutel. Komponenten mit Goldwert oder solche, die der Zauber verbraucht, brauchst du zusätzlich. Mit Wert wird gekauft, ohne Wert gilt der Gegenstand als geschenkt oder gefunden.</p>
+      <div class="zeile">${feld('Name (z. B. Perle)', '<input type="text" id="eigenes-item">')}${feld('Wert in GM', '<input type="number" min="0" step="0.01" inputmode="decimal" id="eigener-wert">', 'schmal')}<button data-act="eigen-item">Hinzufügen</button></div>`);
     const zeilen = R.uniq(b.inv.items.map(i => i.name)).map(n => {
       const g = DB.gegenstandMap.get(n), menge = b.inv.items.filter(i => i.name === n).reduce((x, i) => x + i.menge, 0);
       const an = angelegt(b, n);
@@ -572,7 +574,7 @@
         ${NICHT_ANLEGBAR.includes(g?.typ) ? '' : `<button data-act="anlegen" data-id="${esc(n)}" aria-pressed="${an}">${an ? '✓ Angelegt' : 'Anlegen'}</button>`}</div>`;
     }).join('');
     out += karte('Inventar & Angelegtes', `<p class="klein">Alles kann angelegt werden. Rüstung und Schild wirken auf die RK, angelegte Waffen stehen auf dem Bogen zuerst.</p>
-      <div class="zeile"><strong>RK ${b.aus.rk}</strong><button data-act="alles-an">Alles anlegen</button><button data-act="alles-ab">Alles ablegen</button></div>
+      <div class="zeile"><strong>RK ${b.aus.rk}</strong></div>
       ${b.aus.warnungen.map(w => `<p class="warnung">${esc(w)}</p>`).join('')}${zeilen}`);
     return out;
   }
@@ -794,15 +796,10 @@
     w10: () => c.stufenGeld.w10 = w(10),
     'shop-art': el => { filter.shopTyp = el.dataset.id; },
     anlegen: el => anlegen(el.dataset.id, !angelegt(R.berechne(c), el.dataset.id)),
-    'alles-an': () => {
-      // Von mehreren Rüstungen kann nur eine getragen werden: die automatisch beste bleibt gewählt.
-      R.berechne(c).inv.items.forEach(i => { const g = DB.gegenstandMap.get(i.name); if (!g?.ruestung && !NICHT_ANLEGBAR.includes(g?.typ)) anlegen(i.name, true); });
-      c.angelegt.ruestung = ''; c.angelegt.schild = true;
-    },
-    'alles-ab': () => { c.angelegt = { ruestung: 'keine', schild: false, getragen: [] }; },
     'eigen-item': () => {
-      const n = $('#eigenes-item').value.trim();
-      if (n) c.kauf.push({ name: n, menge: 1, geschenkt: true });
+      const n = $('#eigenes-item').value.trim(), km = Math.round(Math.max(0, +$('#eigener-wert').value || 0) * 100);
+      // Der Wert gehört zum Namen, damit er auch im Inventar und auf dem Bogen steht.
+      if (n) c.kauf.push(km ? { name: `${n} (${R.geld(km)})`, menge: 1, km } : { name: n, menge: 1, geschenkt: true });
     },
     'paket-weg': el => { pakete.splice(+el.dataset.i, 1); sicherePakete(); baueDB(pakete); c = chars[c.id] = normalisiere(c); },
     'bogen-reset': async () => { if (await frage('Alle manuellen Änderungen am Charakterbogen verwerfen?', 'Verwerfen', 'Abbrechen')) { c.bogen = {}; aendern(); } },
