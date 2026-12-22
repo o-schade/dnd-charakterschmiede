@@ -2,7 +2,7 @@
 (function () {
   const C = window.CORE, R = window.R, DB = R.DB;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const md = s => esc(String(s || '').trim()).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+  const md = s => esc(String(s || '').trim()).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split(/\n{2,}/).map(p => p.split('\n').every(z => /^\|.*\|$/.test(z)) ? `<table class="rtab">${p.split('\n').map(z => `<tr>${z.split('|').slice(1, -1).map(x => `<td>${x.trim()}</td>`).join('')}</tr>`).join('')}</table>` : `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
 
   const FERTIGKEITEN = {
     'Akrobatik': 'Auf den Beinen bleiben, balancieren, Stunts und Überschläge.',

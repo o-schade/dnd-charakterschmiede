@@ -222,7 +222,8 @@
   }
   // Überschrift und erster Absatz bleiben zusammen; auch sonst wird kein Absatz über Spalten oder Seiten geteilt.
   const artikel = (kopf, text) => `<article>${/^<p>/.test(text) ? text.replace(/^<p>[\s\S]*?<\/p>/, p => `<div class="zusammen">${kopf}${p}</div>`) : kopf + text}</article>`;
-  const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, ' ')}</p>`).join('');
+  const absatz = p => p.split('\n').every(z => /^\|.*\|$/.test(z)) ? `<table class="rtab">${p.split('\n').map((z, i) => `<tr>${z.split('|').slice(1, -1).map(x => i ? `<td>${x.trim()}</td>` : `<th>${x.trim()}</th>`).join('')}</tr>`).join('')}</table>` : `<p>${p.replace(/\n/g, ' ')}</p>`;
+  const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split(/\n{2,}/).map(absatz).join('');
 
   // Lange Texte so weit verkleinern, dass sie in ihr Feld auf dem Bogen passen.
   function anpassen(wurzel) {

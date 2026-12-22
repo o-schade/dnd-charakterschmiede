@@ -168,3 +168,7 @@ details.erkl summary { cursor: pointer; font-weight: 600; }
 .spaltentext p, .spaltentext .zusammen { break-inside: avoid; page-break-inside: avoid; }
 .spaltentext p { orphans: 3; widows: 3; }
 .spaltentext h4.zgrad.erste { border-top: 0; margin-top: 0; padding-top: 0; }
+
+table.rtab { width: 100%; border-collapse: collapse; margin: .3em 0 .6em; break-inside: avoid; }
+table.rtab th, table.rtab td { border: 1px solid #999; padding: 1px 4px; text-align: left; vertical-align: top; }
+table.rtab th { font-size: inherit; text-transform: none; }
