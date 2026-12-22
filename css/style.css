@@ -182,3 +182,16 @@ table.rtab th { font-size: inherit; text-transform: none; }
 /* Häkchen und Beschriftung bleiben beim Umbrechen zusammen. */
 .werkzeug label { display: inline-flex; align-items: center; gap: .4rem; margin: .25rem 1rem .25rem .25rem; vertical-align: middle; }
 .werkzeug label input { flex: none; margin: 0; }
+
+/* Munition: Art, Anzahl und Zählknöpfe. */
+.blatt.original .muntitel { font-weight: 700; border-bottom: 1px solid #999; }
+.blatt.original .munzeile { position: absolute; display: flex; align-items: stretch; gap: .4cqw; }
+.blatt.original .munzeile .of { position: static; height: 100%; border-bottom: 1px solid #bbb; }
+.blatt.original .munzeile .munname { flex: 1; width: 0; }
+.blatt.original .munzeile .munzahl { width: 5.5cqw; flex: none; font-weight: 600; font-size: 1.5cqw; }
+.blatt.original .munknopf { flex: none; width: 2.4cqw; min-height: 0; padding: 0; border-radius: .4cqw; font-size: 1.6cqw; line-height: 1; }
+.munreihe { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; }
+.blatt .munreihe input:first-child { flex: 1; }
+.blatt .munreihe input.munzahl { width: 4rem; flex: none; text-align: center; }
+.munreihe .munknopf { flex: none; width: 2rem; padding: 2px 0; }
+@media print { .munknopf { display: none; } }
