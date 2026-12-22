@@ -560,15 +560,40 @@
     };
   }
 
+  // ---------- Merkmalstexte: saubere SRD-Fassung und Tabellen ----------
+  const tabelle = (titel, kopf, zeilen) => `**${titel}**\n\n` + [kopf, ...zeilen].map(z => `| ${z.join(' | ')} |`).join('\n');
+  const STUFENWORT = { druide: 'Druidenstufe', hexenmeister: 'Hexenmeisterstufe', kleriker: 'Klerikerstufe', paladin: 'Paladinstufe', waldlaeufer: 'Waldläuferstufe', zauberer: 'Zaubererstufe' };
+  // SRD-Gegenstück: gleicher Name auf gleicher Stufe, sonst das einzige Merkmal dieser Stufe mit abweichender Schreibweise.
+  const ALIAS = { 'Waffenmeisterung': 'Waffenbeherrschung' };
+  const srdText = (klassenId, stufe, name) => window.SRD.merkmale.find(m => m.klasse === klassenId && m.stufe === stufe && m.name.toLowerCase() === (ALIAS[name] || name).toLowerCase())?.text;
+  // Im SRD-Auszug stehen Zeilenumbrüche mitten im Satz.
+  const glaetten = t => t.replace(/([^.!?:“\n])\n\n(?!\*\*)/g, '$1 ');
+
+  function merkmalText(klassenId, stufe, m, unterklasse) {
+    const srd = srdText(klassenId, stufe, m.name);
+    let text = srd ? glaetten(srd) : m.text;
+    if (m.name === 'Quelle der Magie') text += '\n\n' + tabelle('Zauberplätze erschaffen', ['Zauberplatzgrad', 'Zaubereipunktekosten', 'Min. Zaubererstufe'],
+      [[1, 2, 2], [2, 3, 3], [3, 5, 5], [4, 6, 7], [5, 7, 9]]);
+    else if (m.name === 'Zirkelzauber des Landes') text += '\n\n' + Object.entries(C.LAENDER).map(([land, z]) => tabelle(`${{ 'Gemäßigt': 'Gemäßigtes', 'Polar': 'Polares', 'Trocken': 'Trockenes', 'Tropisch': 'Tropisches' }[land]} Land`, ['Druidenstufe', 'Vorbereitete Zauber'], Object.entries(z).map(([st, l]) => [st, l.join(', ')]))).join('\n\n');
+    else if (m.name === 'Schutz der Natur') text += '\n\n' + tabelle('Schutz der Natur', ['Land', 'Resistenz'], [['Gemäßigt', 'Blitz'], ['Polar', 'Kälte'], ['Trocken', 'Feuer'], ['Tropisch', 'Gift']]);
+    else if (unterklasse?.zauber && /zauber$|^(Schwur|Domänen|Zirkel)zauber|^Zauber des/i.test(m.name) && /Tabelle „/.test(text)) {
+      const titel = /Tabelle „([^“]+)“/.exec(text)[1];
+      text += '\n\n' + tabelle(titel, [STUFENWORT[klassenId] || 'Stufe', 'Vorbereitete Zauber'], Object.entries(unterklasse.zauber).map(([st, l]) => [st, l.join(', ')]));
+    }
+    // Beim Zirkel des Meeres steht der Tabellenverweis mitten in „Grimm der See“.
+    if (m.name === 'Grimm der See' && unterklasse?.zauber) text += '\n\n' + tabelle('Zirkelzauber des Meeres', ['Druidenstufe', 'Vorbereitete Zauber'], Object.entries(unterklasse.zauber).map(([st, l]) => [st, l.join(', ')]));
+    return text;
+  }
+
   function merkmale(c) {
     const out = [];
     c.klassen.forEach(k => {
       const n = klasse(k.id).name;
       (klasse(k.id).merkmale || window.SRD.merkmale.filter(m => m.klasse === k.id && !m.unterklasse)).filter(m => m.stufe <= k.stufe)
-        .forEach(m => out.push({ quelle: `${n} ${m.stufe}`, name: m.name, text: m.text }));
+        .forEach(m => out.push({ quelle: `${n} ${m.stufe}`, name: m.name, text: merkmalText(k.id, m.stufe, m) }));
       if (k.stufe >= 3) {
         const u = DB.unterklassen.find(x => x.klasse === k.id && x.name === k.unterklasse);
-        (u?.merkmale || []).filter(m => m.stufe <= k.stufe).forEach(m => out.push({ quelle: `${u.name} ${m.stufe}`, name: m.name, text: m.text }));
+        (u?.merkmale || []).filter(m => m.stufe <= k.stufe).forEach(m => out.push({ quelle: `${u.name} ${m.stufe}`, name: m.name, text: merkmalText(k.id, m.stufe, m, u) }));
       }
     });
     return out;
