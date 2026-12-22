@@ -126,7 +126,7 @@ details.erkl summary { cursor: pointer; font-weight: 600; }
   .battr, .kasten, article, tr { break-inside: avoid; }
   .anhang .kasten, article { break-inside: auto; }
   body:has(#mit-anhang:not(:checked)) .anhang { display: none; }
-  body:has(#mit-anhang:not(:checked)) .blatt:nth-last-child(2) { break-after: auto; }
+  body:has(#mit-anhang:not(:checked)) .blatt:has(+ .anhang) { break-after: auto; }
   input.geaendert, textarea.geaendert { background: transparent !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
