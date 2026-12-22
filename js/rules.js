@@ -247,6 +247,14 @@
     }).filter(Boolean);
   }
 
+  // Munition und Ähnliches gibt es nur gebündelt: Ein Kauf sind so viele Stück.
+  const BUENDEL = { 'Pfeile': 20, 'Bolzen': 20, 'Pfeile (Blasrohr)': 50, 'Munition (Schleuder)': 20, 'Munition (Feuerwaffe)': 10, 'Stachel, Eisen': 10 };
+  const bezeichnung = (name, menge = 1) => {
+    const n = menge * (BUENDEL[name] || 1);
+    if (n <= 1) return name;
+    return /^(Pfeile|Bolzen)/.test(name) ? `${n} ${name}` : `${n} × ${name}`;
+  };
+
   function startStufenGeld(c) {
     const s = gesamtstufe(c), w = Number(c.stufenGeld.w10) || 0;
     if (s >= 17) return { fix: 20000, faktor: 250, w, gm: 20000 + w * 250 };
@@ -566,7 +574,7 @@
     return out;
   }
 
-  window.R = {
+  window.R = { BUENDEL, bezeichnung,
     DB, buildDB, herkunftstalente, talentOptionen, kanon, klasse, spezies, hintergrund, gesamtstufe, uebungsbonus, mod, vz, uniq, ASI_STUFEN, stilPlaetze, talentListe,
     attribute, boostErlaubt, fertigkeitsquellen, geuebteFertigkeiten, expertisePlaetze, werkzeuge, ruestungsuebungen, sprachen, inventar, geld, preis,
     startStufenGeld, trefferpunkte, zauberInfo, zauberliste, immerVorbereitet, plaetze, alleZauber, maxGrad, alleListen, merkmale, berechne,

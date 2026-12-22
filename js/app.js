@@ -502,8 +502,8 @@
   }
 
   // ---------- Schritt: Ausrüstung ----------
-  const itemText = g => details(esc(g.name), window.Erklaerung.erklaere('gegenstand', g.name)?.html || '<p class="klein">Keine weitere Beschreibung.</p>');
-  const paketText = (items, gm) => [...items.map(([n, m, x]) => `${m > 1 ? m + ' × ' : ''}${n === '$instrument' ? 'Musikinstrument deiner Wahl' : n === '$werkzeug' ? 'Handwerkszeug/Instrument' : n === '$hgwerkzeug' ? 'dein gewähltes Werkzeug' : n}${x ? ` (${x})` : ''}`), `${gm} GM`].join(', ');
+  const itemText = (g, titel = g.name) => details(esc(titel), window.Erklaerung.erklaere('gegenstand', g.name)?.html || '<p class="klein">Keine weitere Beschreibung.</p>');
+  const paketText = (items, gm) => [...items.map(([n, m, x]) => `${R.bezeichnung(n === '$instrument' ? 'Musikinstrument deiner Wahl' : n === '$werkzeug' ? 'Handwerkszeug/Instrument' : n === '$hgwerkzeug' ? 'dein gewähltes Werkzeug' : n, m)}${x ? ` (${x})` : ''}`), `${gm} GM`].join(', ');
 
   // Reihenfolge der Kategorien im Laden, angelehnt an das Buch.
   const ARTEN = ['Waffe', 'Munition', 'Rüstung', 'Werkzeug', 'Instrument', 'Spielset', 'Abenteurerausrüstung', 'Fokus', 'Tiere', 'Rossharnisch', 'Sattelzeug', 'Transportmittel', 'Lebensmittel', 'Dienstleistung', 'Lebensstil', 'Reisen & Mietlinge', 'Zauberwirken'];
@@ -519,9 +519,9 @@
     return `<div class="zeile">${feld('Suchen', `<input type="search" data-filter="${key}" id="filter-${key}" value="${esc(filter[key])}">`)}
       </div>
       ${key === 'shop' ? `<div class="chips">${[['', 'Alle'], ...typen.map(t => [t, t]), ['magisch', 'Magisch (mit SL absprechen)']].map(([v, l]) => `<button class="chip${(filter.shopTyp || '') === v ? ' an' : ''}" data-act="shop-art" data-id="${esc(v)}">${esc(l)}</button>`).join('')}</div>` : ''}
-      <div class="liste">${liste.sort((a, b) => rang(a.typ) - rang(b.typ)).map((g, i) => `${g.typ !== liste[i - 1]?.typ ? `<h5>${esc(g.typ)}</h5>` : ''}<div class="eintrag"><button data-act="${aktion}" data-id="${esc(g.name)}">+</button><span>${g.text || g.info ? itemText(g) : esc(g.name)}<small>${esc(g.typ)}${g.waffe ? ` · ${g.waffe.schaden} ${g.waffe.art}` : ''}${g.ruestung ? ` · RK ${g.ruestung.rk}` : ''}</small></span><em>${g.preis != null ? R.geld(g.preis) : '—'}</em></div>`).join('') || '<p>Nichts gefunden.</p>'}</div>`;
+      <div class="liste">${liste.sort((a, b) => rang(a.typ) - rang(b.typ)).map((g, i) => `${g.typ !== liste[i - 1]?.typ ? `<h5>${esc(g.typ)}</h5>` : ''}<div class="eintrag"><button data-act="${aktion}" data-id="${esc(g.name)}">+</button><span>${g.text || g.info ? itemText(g) : esc(g.name)}<small>${R.BUENDEL[g.name] ? R.BUENDEL[g.name] + ' Stück · ' : ''}${esc(g.typ)}${g.waffe ? ` · ${g.waffe.schaden} ${g.waffe.art}` : ''}${g.ruestung ? ` · RK ${g.ruestung.rk}` : ''}</small></span><em>${g.preis != null ? R.geld(g.preis) : '—'}</em></div>`).join('') || '<p>Nichts gefunden.</p>'}</div>`;
   }
-  const korb = (liste, pfad) => liste.map((p, i) => `<div class="eintrag"><span>${esc(p.name)}</span>
+  const korb = (liste, pfad) => liste.map((p, i) => `<div class="eintrag"><span>${esc(p.name)}${R.BUENDEL[p.name] ? `<small>Anzahl × ${R.BUENDEL[p.name]} Stück = ${p.menge * R.BUENDEL[p.name]} Stück</small>` : ''}</span>
     <input type="number" min="1" value="${p.menge}" data-menge="${pfad}.${i}" id="m-${pfad}-${i}">
     ${pfad === 'kauf' ? `<label class="klein"><input type="checkbox" data-geschenkt="${i}" id="g-${i}"${p.geschenkt ? ' checked' : ''}> geschenkt/gefunden</label>` : ''}
     <em>${p.geschenkt ? '—' : R.geld((p.km ?? R.preis(p.name)) * p.menge)}</em><button data-act="weg" data-pfad="${pfad}" data-i="${i}">×</button></div>`).join('');
@@ -551,7 +551,7 @@
     }
     if (b.inv.pakete.length) {
       out += karte('Teile der Startausrüstung abwählen', `<p class="klein">Was du entfernst, wird dir zum Listenpreis in Gold gutgeschrieben.</p>` + b.inv.pakete.map(p => `<div class="eintrag">
-        <span>${p.menge - p.weg < 1 ? `<s>${esc(p.name)}</s>` : `${p.menge - p.weg > 1 ? p.menge - p.weg + ' × ' : ''}${esc(p.name)}`}
+        <span>${p.menge - p.weg < 1 ? `<s>${esc(R.bezeichnung(p.name, p.menge))}</s>` : esc(R.bezeichnung(p.name, p.menge - p.weg))}
           <small>${p.quelle === 'klasse' ? 'Klasse' : 'Hintergrund'}${p.notiz ? ' · ' + esc(p.notiz) : ''}${p.weg ? ` · ${p.weg} entfernt (+${R.geld(p.weg * p.stueck)})` : ''}</small></span>
         ${p.weg ? `<button data-act="paket-zurueck" data-id="${esc(p.key)}">Zurücknehmen</button>` : ''}
         ${p.weg < p.menge ? `<button data-act="paket-raus" data-id="${esc(p.key)}">Entfernen (${p.stueck ? '+' + R.geld(p.stueck) : 'ohne Preis'})</button>` : ''}
@@ -570,7 +570,7 @@
     const zeilen = R.uniq(b.inv.items.map(i => i.name)).map(n => {
       const g = DB.gegenstandMap.get(n), menge = b.inv.items.filter(i => i.name === n).reduce((x, i) => x + i.menge, 0);
       const an = angelegt(b, n);
-      return `<div class="eintrag${an ? ' getragen' : ''}"><span>${menge > 1 ? menge + ' × ' : ''}${g ? itemText(g) : esc(n)}</span>
+      return `<div class="eintrag${an ? ' getragen' : ''}"><span>${g ? (R.BUENDEL[n] ? itemText(g, R.bezeichnung(n, menge)) : (menge > 1 ? menge + ' × ' : '') + itemText(g)) : esc(R.bezeichnung(n, menge))}</span>
         ${NICHT_ANLEGBAR.includes(g?.typ) ? '' : `<button data-act="anlegen" data-id="${esc(n)}" aria-pressed="${an}">${an ? '✓ Angelegt' : 'Anlegen'}</button>`}</div>`;
     }).join('');
     out += karte('Inventar & Angelegtes', `<p class="klein">Alles kann angelegt werden. Rüstung und Schild wirken auf die RK, angelegte Waffen stehen auf dem Bogen zuerst.</p>
