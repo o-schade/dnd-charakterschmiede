@@ -42,7 +42,6 @@
     }).join('\n');
     const spMerkmale = [sopt ? `${sp.wahlName}: ${sopt.name} – ${sopt.text}` : '', ...(sp?.merkmale || []).filter(m => (m.ab || 1) <= b.stufe).map(m => `${m.name}: ${m.text}`)].filter(Boolean).join('\n');
     const talente = b.talente.map(x => `${x.name} (${x.quelle})`).join('\n');
-    const getragen = new Set([...(c.angelegt.getragen || []), b.aus.ruestung?.name, b.aus.schild ? 'Schild' : '']);
     // Munition steht in einem eigenen Feld mit Stückzahl, damit man im Spiel mitzählen kann.
     const istMunition = name => DB.gegenstandMap.get(name)?.typ === 'Munition' || /^(Pfeile|Bolzen|Munition)\b/.test(name);
     const vorrat = new Map();
@@ -54,7 +53,7 @@
       : { nk: `mun-n${i}`, name: '', zk: `mun-z${i}`, zahl: '' });
     const schritt = (d, titel) => `<button type="button" class="munknopf nichtdrucken" data-mun="${d}" aria-label="${titel}">${d < 0 ? '−' : '+'}</button>`;
     const imFeld = new Set(munition.filter(Boolean).map(m => m[0]));
-    const inventar = b.inv.items.filter(i => !imFeld.has(i.name)).map(i => `${getragen.has(i.name) ? '● ' : ''}${R.bezeichnung(i.name, i.menge)}${i.notiz ? ` (${i.notiz})` : ''}`).join('\n');
+    const inventar = b.inv.items.filter(i => !imFeld.has(i.name)).map(i => `${R.bezeichnung(i.name, i.menge)}${i.notiz ? ` (${i.notiz})` : ''}`).join('\n');
     const km = Math.max(0, b.inv.muenzen);
     const ruestUeb = { leicht: 'Leichte', mittel: 'Mittelschwere', schwer: 'Schwere', schild: 'Schilde' };
     const waffUeb = { einfach: 'Einfache Waffen', kriegs: 'Kriegswaffen', kriegsFinesseLeicht: 'Kriegswaffen (Finesse/Leicht)', kriegsLeicht: 'Kriegswaffen (Leicht)', kriegsFern: 'Fernkampf-Kriegswaffen' };
@@ -212,7 +211,7 @@
         ${t('sprachen', b.sprachen.join('\n'), 'Sprachen', 6)}
       </div>
       <div class="zwei">
-        ${t('inventar', inventar, 'Ausrüstung (● angelegt)', Math.max(12, b.inv.items.length + 2))}
+        ${t('inventar', inventar, 'Ausrüstung', Math.max(12, b.inv.items.length + 2))}
         <div>
           <div class="kasten"><h4>Munition</h4>${munZeilen.map(m => `<div class="munreihe"><input data-bogen="${esc(m.nk)}" aria-label="Munition: Art" value="${esc(wert(m.nk, m.name))}">${schritt(-1, 'Eins weniger')}<input class="munzahl" inputmode="numeric" data-bogen="${esc(m.zk)}" aria-label="Munition: Anzahl" value="${esc(wert(m.zk, m.zahl))}">${schritt(1, 'Eins mehr')}</div>`).join('')}</div>
           <div class="kasten"><h4>Münzen</h4><div class="breihe">${f('km', km % 10, 'KM')}${f('sm', Math.floor(km % 100 / 10), 'SM')}${f('em', 0, 'EM')}${f('gm', Math.floor(km / 100), 'GM')}${f('pm', 0, 'PM')}</div></div>

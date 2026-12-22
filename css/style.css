@@ -94,7 +94,6 @@ dialog .zeile { justify-content: flex-end; }
   .spalten, .zwei, .spaltentext { grid-template-columns: 1fr; columns: 1; }
   .plaetze { grid-template-columns: repeat(3, 1fr); }
 }
-.eintrag.getragen { font-weight: 600; }
 details.erkl { margin: .3rem 0; padding: .3rem .6rem; border-left: 3px solid var(--rand); font-weight: 400; }
 details.erkl summary { cursor: pointer; font-weight: 600; }
 .feld input, .feld select { max-width: 100%; }

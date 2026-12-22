@@ -33,13 +33,13 @@
     boost: { werte: {}, frei: false }, entfernt: {},
     werte: { methode: 'standard', pool: [15, 14, 13, 12, 10, 8], wurfDetails: [], zuweisung: {} },
     talentWahl: {}, sprachen: [], tp: { modus: 'fix', wuerfe: {} },
-    ausruestung: { klasse: 0, hintergrund: 'paket' }, kauf: [], angelegt: { ruestung: '', schild: true, getragen: [] },
+    ausruestung: { klasse: 0, hintergrund: 'paket' }, kauf: [],
     stufenGeld: { aktiv: false, w10: '' }, bogen: {}
   });
   // Ergänzt fehlende Felder, damit importierte oder ältere Charaktere nicht abstürzen.
   const normalisiere = c => {
     const d = neu(), out = Object.assign(d, c);
-    for (const k of ['hintergrund', 'spezies', 'boost', 'werte', 'tp', 'ausruestung', 'angelegt', 'stufenGeld']) out[k] = Object.assign(neu()[k], c[k]);
+    for (const k of ['hintergrund', 'spezies', 'boost', 'werte', 'tp', 'ausruestung', 'stufenGeld']) out[k] = Object.assign(neu()[k], c[k]);
     // Ältere Speicherstände: „+2/+1“ als zwei Felder bzw. „+1/+1/+1“ als Modus.
     if (out.boost.modus) {
       const b = out.boost, att = R.hintergrund(out)?.attribute || [];
@@ -508,8 +508,6 @@
 
   // Reihenfolge der Kategorien im Laden, angelehnt an das Buch.
   const ARTEN = ['Waffe', 'Munition', 'Rüstung', 'Werkzeug', 'Instrument', 'Spielset', 'Abenteurerausrüstung', 'Fokus', 'Tiere', 'Rossharnisch', 'Sattelzeug', 'Transportmittel', 'Lebensmittel', 'Dienstleistung', 'Lebensstil', 'Reisen & Mietlinge', 'Zauberwirken'];
-  // Dienste und Verbrauchskosten kann man nicht anlegen.
-  const NICHT_ANLEGBAR = ['Lebensmittel', 'Dienstleistung', 'Lebensstil', 'Reisen & Mietlinge', 'Zauberwirken'];
   const rang = t => (ARTEN.indexOf(t) + 1) || ARTEN.length + 1;
 
   function gegenstandsSuche(key, aktion) {
@@ -526,18 +524,6 @@
     <input type="number" min="1" value="${p.menge}" data-menge="${pfad}.${i}" id="m-${pfad}-${i}">
     ${pfad === 'kauf' ? `<label class="klein"><input type="checkbox" data-geschenkt="${i}" id="g-${i}"${p.geschenkt ? ' checked' : ''}> geschenkt/gefunden</label>` : ''}
     <em>${p.geschenkt ? '—' : R.geld((p.km ?? R.preis(p.name)) * p.menge)}</em><button data-act="weg" data-pfad="${pfad}" data-i="${i}">×</button></div>`).join('');
-
-  const angelegt = (b, n) => {
-    const art = DB.gegenstandMap.get(n)?.ruestung?.kat;
-    if (art === 'schild') return c.angelegt.schild;
-    return art ? b.aus.ruestung?.name === n : c.angelegt.getragen.includes(n);
-  };
-  function anlegen(n, an) {
-    const art = DB.gegenstandMap.get(n)?.ruestung?.kat;
-    if (art === 'schild') c.angelegt.schild = an;
-    else if (art) c.angelegt.ruestung = an ? n : 'keine';
-    else c.angelegt.getragen = an ? R.uniq([...c.angelegt.getragen, n]) : c.angelegt.getragen.filter(x => x !== n);
-  }
 
   function sAusruestung() {
     const b = R.berechne(c), hg = R.hintergrund(c), d = R.klasse(c.klassen[0].id);
@@ -570,11 +556,9 @@
       <div class="zeile">${feld('Name (z. B. Perle)', '<input type="text" id="eigenes-item">')}${feld('Wert in GM', '<input type="number" min="0" step="0.01" inputmode="decimal" id="eigener-wert">', 'schmal')}<button data-act="eigen-item">Hinzufügen</button></div>`);
     const zeilen = R.uniq(b.inv.items.map(i => i.name)).map(n => {
       const g = DB.gegenstandMap.get(n), menge = b.inv.items.filter(i => i.name === n).reduce((x, i) => x + i.menge, 0);
-      const an = angelegt(b, n);
-      return `<div class="eintrag${an ? ' getragen' : ''}"><span>${g ? (R.BUENDEL[n] ? itemText(g, R.bezeichnung(n, menge)) : (menge > 1 ? menge + ' × ' : '') + itemText(g)) : esc(R.bezeichnung(n, menge))}</span>
-        ${NICHT_ANLEGBAR.includes(g?.typ) ? '' : `<button data-act="anlegen" data-id="${esc(n)}" aria-pressed="${an}">${an ? '✓ Angelegt' : 'Anlegen'}</button>`}</div>`;
+      return `<div class="eintrag"><span>${g ? (R.BUENDEL[n] ? itemText(g, R.bezeichnung(n, menge)) : (menge > 1 ? menge + ' × ' : '') + itemText(g)) : esc(R.bezeichnung(n, menge))}</span></div>`;
     }).join('');
-    out += karte('Inventar & Angelegtes', `<p class="klein">Alles kann angelegt werden. Rüstung und Schild wirken auf die RK, angelegte Waffen stehen auf dem Bogen zuerst.</p>
+    out += karte('Inventar', `<p class="klein">Die RK rechnet automatisch mit der besten Rüstung, mit der du geübt bist, und mit deinem Schild.</p>
       <div class="zeile"><strong>RK ${b.aus.rk}</strong></div>
       ${b.aus.warnungen.map(w => `<p class="warnung">${esc(w)}</p>`).join('')}${zeilen}`);
     return out;
@@ -665,7 +649,7 @@
     if (c.hintergrund.id !== 'eigen') paket(wurzel.querySelector('[data-act="ausr-hg"][data-id="paket"].an'), R.hintergrund(c)?.paket || []);
     // Im Laden: der zuletzt gekaufte Gegenstand klappt auf.
     wurzel.querySelectorAll('.eintrag').forEach(e => {
-      const knopf = e.querySelector(`[data-act="kaufen"], [data-act="paket-add"], [data-act="anlegen"]`);
+      const knopf = e.querySelector(`[data-act="kaufen"], [data-act="paket-add"]`);
       if (knopf && knopf.dataset.id === zuletzt) { const d = e.querySelector('details'); if (d) d.open = true; }
     });
     // Hintergrund: fest vorgegebene Fertigkeiten und Werkzeug.
@@ -797,7 +781,6 @@
     weg: el => get(c, el.dataset.pfad).splice(+el.dataset.i, 1),
     w10: () => c.stufenGeld.w10 = w(10),
     'shop-art': el => { filter.shopTyp = el.dataset.id; },
-    anlegen: el => anlegen(el.dataset.id, !angelegt(R.berechne(c), el.dataset.id)),
     'eigen-item': () => {
       const n = $('#eigenes-item').value.trim(), km = Math.round(Math.max(0, +$('#eigener-wert').value || 0) * 100);
       // Der Wert gehört zum Namen, damit er auch im Inventar und auf dem Bogen steht.

@@ -443,25 +443,24 @@
     const koerper = ruestungen.filter(g => g.ruestung.kat !== 'schild');
     const dex = mod(att.dex);
     const rkVon = g => g.ruestung.rk + (g.ruestung.kat === 'leicht' ? dex : g.ruestung.kat === 'mittel' ? Math.min(2, dex) : 0);
-    let ruestung = null;
-    const wahl = c.angelegt.ruestung;
-    if (wahl === 'keine') ruestung = null;
-    else if (wahl && koerper.some(g => g.name === wahl)) ruestung = koerper.find(g => g.name === wahl);
-    else ruestung = koerper.filter(g => ueb.ruestung.includes(g.ruestung.kat)).sort((a, b) => rkVon(b) - rkVon(a))[0] || null;
+    // Getragen wird die beste Rüstung, mit der man geübt ist.
+    let ruestung = koerper.filter(g => ueb.ruestung.includes(g.ruestung.kat)).sort((a, b) => rkVon(b) - rkVon(a))[0] || null;
     const hatSchild = ruestungen.some(g => g.ruestung.kat === 'schild');
-    const schild = hatSchild && c.angelegt.schild && ueb.ruestung.includes('schild');
+    const schild = hatSchild && ueb.ruestung.includes('schild');
     const stil = talentListe(c).map(t => t.name);
     const hat = (id, st = 1) => c.klassen.some(k => k.id === id && k.stufe >= st);
 
     let rk;
-    if (ruestung) rk = rkVon(ruestung) + (stil.includes('Verteidigung') ? 1 : 0);
-    else {
+    {
       const opt = [10 + dex];
       if (hat('barbar')) opt.push(10 + dex + mod(att.con));
       if (hat('moench') && !schild) opt.push(10 + dex + mod(att.wis));
       if (c.klassen.some(k => k.id === 'zauberer' && k.stufe >= 3 && k.unterklasse === 'Drakonische Zauberei')) opt.push(10 + dex + mod(att.cha));
       if (!schild) c.klassen.forEach(k => { const a = unterklasseVon(k)?.rkUngeruestet; if (a) opt.push(10 + dex + mod(att[a])); });
       rk = Math.max(...opt);
+      // Ist die ungerüstete Verteidigung besser, bleibt die Rüstung im Gepäck.
+      const mitRuestung = ruestung ? rkVon(ruestung) + (stil.includes('Verteidigung') ? 1 : 0) : -1;
+      if (mitRuestung >= rk) rk = mitRuestung; else ruestung = null;
     }
     if (schild) rk += 2;
 
@@ -488,9 +487,7 @@
     const mo = c.klassen.find(k => k.id === 'moench');
     const kampfkunst = mo ? klasse('moench').werte['Kampfkünste'][mo.stufe - 1] : null;
     const meister = c.klassen.flatMap(k => k.wahlen.meisterschaft || []);
-    // Angelegte Waffen stehen auf dem Bogen zuerst.
-    const getragen = c.angelegt.getragen || [];
-    const zeilen = uniq(inv.items.map(i => i.name)).sort((a, b) => getragen.includes(b) - getragen.includes(a)).map(n => DB.gegenstandMap.get(n)).filter(g => g?.waffe).map(g => {
+    const zeilen = uniq(inv.items.map(i => i.name)).map(n => DB.gegenstandMap.get(n)).filter(g => g?.waffe).map(g => {
       const w = g.waffe, p = w.eigenschaften;
       const leicht = p.includes('Leicht'), finesse = p.includes('Finesse');
       const geuebt = (!w.kriegs && ueb.includes('einfach')) || (w.kriegs && (ueb.includes('kriegs') || (ueb.includes('kriegsFinesseLeicht') && (leicht || finesse)) || (ueb.includes('kriegsLeicht') && leicht) || (ueb.includes('kriegsFern') && w.fern)));
@@ -504,7 +501,7 @@
       const viel = p.match(/Vielseitig \((\w+)\)/);
       const schaden = `${wuerfel}${a ? ' ' + vz(a) : ''} ${w.art}` + (viel ? ` (zweih. ${viel[1]})` : '');
       const notiz = [meister.includes(g.name) ? 'Meisterschaft: ' + w.beherrschung : '', p === '−' ? '' : p].filter(Boolean).join(' · ');
-      return { name: g.name, angriff: vz(angriff), schaden, notiz: [getragen.includes(g.name) ? 'angelegt' : '', notiz].filter(Boolean).join(' · ') };
+      return { name: g.name, angriff: vz(angriff), schaden, notiz };
     });
     const unbewaffnet = kampfkunst ? Math.max(mod(att.str), mod(att.dex)) : mod(att.str);
     const sp = spezies(c), art = sp?.unbewaffnetArt || 'Wucht';
