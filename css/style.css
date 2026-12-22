@@ -172,3 +172,8 @@ details.erkl summary { cursor: pointer; font-weight: 600; }
 table.rtab { width: 100%; border-collapse: collapse; margin: .3em 0 .6em; break-inside: avoid; }
 table.rtab th, table.rtab td { border: 1px solid #999; padding: 1px 4px; text-align: left; vertical-align: top; }
 table.rtab th { font-size: inherit; text-transform: none; }
+/* Der Originalbogen füllt das Blatt ohne Rand (A4 oder Letter); die übrigen Seiten behalten ihren Rand. */
+@media print {
+  @page bogenblatt { margin: 0; }
+  .bogen > .blatt.original, .bogen > .blatt.original:first-child { page: bogenblatt; width: 100%; height: 100vh; aspect-ratio: auto; margin: 0; overflow: hidden; }
+}
