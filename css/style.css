@@ -155,3 +155,4 @@ details.erkl summary { cursor: pointer; font-weight: 600; }
 
 .fuss { max-width: 60rem; margin: 2rem auto 1rem; padding: 0 1rem; font-size: .8rem; opacity: .75; text-align: center; }
 #inhalt { overflow-wrap: break-word; }
+@media screen { .blatt:not(.original):has(.ztab) { overflow-x: auto; } }
