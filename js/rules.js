@@ -294,7 +294,7 @@
     if (hoch) muenzen += hoch.gm * 100;
     for (const p of c.kauf) {
       items.push({ name: p.name, menge: p.menge });
-      if (!p.geschenkt) muenzen -= preis(p.name) * p.menge;
+      if (!p.geschenkt) muenzen -= (p.km ?? preis(p.name)) * p.menge;
     }
     const zusammen = new Map();
     for (const i of items) {
