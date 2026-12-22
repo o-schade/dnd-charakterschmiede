@@ -209,7 +209,7 @@
         ${R.uniq(b.talente.map(x => x.name)).map(n => `<article><h5>${esc(n)} <small>Talent</small></h5>${md(DB.talentMap.get(n)?.text || '')}</article>`).join('')}
       </div>
     </div>
-    ${zauber.some(z => z.d) ? `<div class="blatt anhang">
+    ${zauber.some(z => z.d) ? `<div class="blatt anhang zauberseite">
       <h2>Anhang: Zaubertricks & Zauber <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
         ${zauber.filter(z => z.d).sort((x, y) => x.d.stufe - y.d.stufe || x.name.localeCompare(y.name, 'de')).map(z => `<article><h5>${esc(z.name)} <small>${esc(z.d.kopf)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>${md(z.d.text)}</article>`).join('')}
