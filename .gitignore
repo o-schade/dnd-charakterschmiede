@@ -1,0 +1,8 @@
+__pycache__/
+# Eigene Inhaltspakete aus gekauften Büchern nie einchecken
+*.paket.json
+*.lizenz.json
+js/inhalte.js
+js/bogenbilder.js
+zauber-*.json
+*.pdf

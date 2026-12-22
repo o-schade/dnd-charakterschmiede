@@ -1,0 +1,885 @@
+// Oberfläche: Schritt-für-Schritt-Erstellung. Jede Änderung aktualisiert den Zustand und zeichnet neu.
+(async function () {
+  const C = window.CORE, R = window.R, DB = R.DB;
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, ' ')}</p>`).join('');
+  const attrName = id => C.ATTR.find(a => a.id === id)?.name || '';
+
+  // ---------- Speicher ----------
+  const laden = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  let speicherFehler = false;
+  const sichern = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); speicherFehler = false; } catch { speicherFehler = true; } };
+  // „fest“: mit dieser Ausgabe der Seite ausgelieferte Pakete; „pakete“: selbst importierte.
+  // Ein importiertes Paket ist entweder ein einzelnes oder eine Sammeldatei mit „pakete“ und „bogenbilder“.
+  const fest = window.VORGELADEN || [], festeBilder = window.BOGENBILDER;
+  const einzeln = liste => liste.flatMap(p => p.pakete || [p]);
+  const gespeichert = await window.Speicher.lade().catch(() => null);
+  const pakete = (gespeichert || []).filter(p => !fest.some(f => f.name === p.name));
+  const baueDB = liste => {
+    R.buildDB([...fest, ...einzeln(liste)]);
+    window.BOGENBILDER = liste.find(p => p.bogenbilder)?.bogenbilder || festeBilder;
+  };
+  try { baueDB(pakete); } catch { baueDB([]); }
+  const sicherePakete = () => window.Speicher.sichere(pakete).catch(() => frage('Das Paket konnte nicht gespeichert werden. Es gilt nur bis zum Neuladen der Seite.'));
+  const talentOption = t => [t.name, t.kat === 'DARK' ? `${t.name} (Dunkle Gabe)` : t.kat === 'MARK' ? `${t.name} (Drachenmal)` : t.name];
+
+  const neu = () => ({
+    id: 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: '', spieler: '', gesinnung: '', alter: '', groesseText: '', gewicht: '', aussehen: '', geschichte: '', ep: '',
+    klassen: [{ id: 'kaempfer', stufe: 1, unterklasse: '', wahlen: {} }],
+    hintergrund: { id: 'soldat', name: '', attribute: [], talent: '', skills: [], werkzeug: '', paket: [] },
+    spezies: { id: 'mensch', option: '', groesse: '', zauberAttr: '', skill: '', skill2: '', werkzeug: '', trick: '', talent: '' },
+    boost: { werte: {}, frei: false }, entfernt: {},
+    werte: { methode: 'standard', pool: [15, 14, 13, 12, 10, 8], wurfDetails: [], zuweisung: {} },
+    talentWahl: {}, sprachen: [], tp: { modus: 'fix', wuerfe: {} },
+    ausruestung: { klasse: 0, hintergrund: 'paket' }, kauf: [], angelegt: { ruestung: '', schild: true, getragen: [] },
+    stufenGeld: { aktiv: false, w10: '' }, bogen: {}
+  });
+  // Ergänzt fehlende Felder, damit importierte oder ältere Charaktere nicht abstürzen.
+  const normalisiere = c => {
+    const d = neu(), out = Object.assign(d, c);
+    for (const k of ['hintergrund', 'spezies', 'boost', 'werte', 'tp', 'ausruestung', 'angelegt', 'stufenGeld']) out[k] = Object.assign(neu()[k], c[k]);
+    // Ältere Speicherstände: „+2/+1“ als zwei Felder bzw. „+1/+1/+1“ als Modus.
+    if (out.boost.modus) {
+      const b = out.boost, att = R.hintergrund(out)?.attribute || [];
+      if (!Object.keys(b.werte).length) {
+        if (b.modus === '111') att.forEach(a => b.werte[a] = 1);
+        else { if (b.plus1) b.werte[b.plus1] = 1; if (b.plus2) b.werte[b.plus2] = 2; }
+      }
+      delete b.modus; delete b.plus1; delete b.plus2;
+    }
+    out.klassen = (c.klassen?.length ? c.klassen : neu().klassen).filter(k => R.klasse(k.id))
+      .map(k => ({ id: k.id, stufe: Math.min(20, Math.max(1, Number(k.stufe) || 1)), unterklasse: k.unterklasse || '', wahlen: k.wahlen || {} }));
+    if (!out.klassen.length) out.klassen = neu().klassen;
+    return out;
+  };
+
+  let chars = laden('dnd.chars', {});
+  let aktiv = laden('dnd.aktiv', null);
+  if (!chars[aktiv]) { const c = Object.values(chars)[0] || neu(); chars[c.id] = c; aktiv = c.id; }
+  let c = chars[aktiv] = normalisiere(chars[aktiv]);
+  let schritt = 'klasse';
+  const filter = { shop: '', shopTyp: '', paket: '', zauber: '' };
+
+  const speichern = () => { chars[c.id] = c; sichern('dnd.chars', chars); sichern('dnd.aktiv', c.id); };
+
+  // Nach dem Laden eines Pakets gespeicherte Zaubernamen auf die neuen Namen umstellen.
+  const umbenennen = x => typeof x === 'string' ? R.kanon(x) : Array.isArray(x) ? x.map(umbenennen)
+    : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, umbenennen(v)])) : x;
+  const zauberUmbenennen = () => {
+    c.klassen.forEach(k => k.wahlen = umbenennen(k.wahlen));
+    c.talentWahl = umbenennen(c.talentWahl);
+  };
+
+  // ---------- Pfade ----------
+  const get = (o, p) => p.split('.').reduce((x, k) => x?.[k], o);
+  const set = (o, p, v) => {
+    const keys = p.split('.'), last = keys.pop();
+    let x = o;
+    for (const k of keys) x = x[k] ?? (x[k] = {});
+    x[last] = v;
+  };
+
+  // ---------- Bausteine ----------
+  const option = (v, label, sel, dis) => `<option value="${esc(v)}"${String(v) === String(sel ?? '') ? ' selected' : ''}${dis ? ' disabled' : ''}>${esc(label)}</option>`;
+  const select = (path, werte, leer = '– wählen –', extra = '') => {
+    const sel = get(c, path) ?? '';
+    return `<select data-bind="${path}" id="f-${path}" ${extra}>${leer === null ? '' : option('', leer, sel)}${werte.map(w => Array.isArray(w) ? option(w[0], w[1], sel, w[2]) : option(w, w, sel)).join('')}</select>`;
+  };
+  const feld = (label, inhalt, klasse = '') => `<label class="feld ${klasse}"><span>${label}</span>${inhalt}</label>`;
+  const eingabe = (path, typ = 'text', extra = '') => `<input type="${typ}" data-bind="${path}" id="f-${path}" value="${esc(get(c, path) ?? '')}" ${extra}>`;
+  // Mehrfachauswahl mit Obergrenze. „belegt“ sind aus anderen Quellen bereits vorhandene Einträge.
+  const auswahl = (path, werte, max, belegt = [], info = {}) => {
+    const gew = get(c, path) || [];
+    const n = gew.filter(x => werte.includes(x)).length;
+    return `<div class="zaehler ${n === max ? 'ok' : 'offen'}">${n} / ${max} gewählt</div><div class="chips">${werte.map((w, i) => {
+      const an = gew.includes(w), weg = !an && (n >= max || belegt.includes(w));
+      return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(info[w] || (belegt.includes(w) ? 'bereits vorhanden' : ''))}"><input type="checkbox" id="c-${path}-${i}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${esc(w)}</label>`;
+    }).join('')}</div>`;
+  };
+  const karte = (titel, inhalt, klasse = '') => `<section class="karte ${klasse}">${titel ? `<h3>${titel}</h3>` : ''}${inhalt}</section>`;
+  const details = (titel, inhalt) => `<details><summary>${titel}</summary>${inhalt}</details>`;
+  const zauberDetail = name => {
+    const z = DB.zauberMap.get(name);
+    return z ? details(esc(z.name), `<p class="klein">${esc(z.kopf)} · ${esc(z.zeit)} · ${esc(z.reichweite)} · ${esc(z.komponenten)} · ${esc(z.dauer)}</p>${md(z.text)}`) : '';
+  };
+  const zauberWahl = (path, liste, max) => {
+    const f = filter.zauber.toLowerCase();
+    const namen = liste.map(z => z.name), gew = get(c, path) || [];
+    const sicht = namen.filter(n => !f || n.toLowerCase().includes(f) || gew.includes(n));
+    const info = Object.fromEntries(liste.map(z => [z.name, `${z.kopf}\n${z.zeit} · ${z.reichweite}\n\n${z.text}`]));
+    const n = gew.filter(x => namen.includes(x)).length;
+    const grade = [...new Set(liste.map(z => z.stufe))].sort((a, b) => a - b);
+    return `<div class="zaehler ${n === max ? 'ok' : 'offen'}">${n} / ${max} gewählt</div>` + grade.map(g => {
+      const inGrad = sicht.filter(x => DB.zauberMap.get(x).stufe === g);
+      if (!inGrad.length) return '';
+      return `<h5>${g ? g + '. Grad' : 'Zaubertricks'}</h5><div class="chips">${inGrad.map(w => {
+        const an = gew.includes(w), weg = !an && n >= max;
+        return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(info[w])}"><input type="checkbox" id="z-${path}-${namen.indexOf(w)}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${esc(w)}</label>`;
+      }).join('')}</div>`;
+    }).join('') + gew.filter(x => namen.includes(x)).map(zauberDetail).join('');
+  };
+
+  // Zauber, die ein Talent zur freien Wahl stellt (nach Schule oder als Ritual).
+  const auswahlZahl = (def, b) => def.zauberAuswahl.n === 'ub' ? b.pb : def.zauberAuswahl.n;
+  const auswahlListe = def => DB.zauber.filter(z => z.stufe === 1 && (!def.zauberAuswahl.ritual || z.ritual) &&
+    (!def.zauberAuswahl.schulen || def.zauberAuswahl.schulen.some(s => z.kopf.startsWith(s))));
+
+  // ---------- Offene Entscheidungen ----------
+  function offen() {
+    const o = { klasse: [], hintergrund: [], spezies: [], attribute: [], wahlen: [], zauber: [], ausruestung: [], details: [] };
+    const anz = a => (a || []).filter(Boolean).length;
+    const fehlt = (s, ist, soll, text) => { if (ist < soll) o[s].push(`${text} (${ist}/${soll})`); };
+    const hg = R.hintergrund(c), sp = R.spezies(c), b = R.berechne(c);
+    if (R.gesamtstufe(c) > 20) o.klasse.push('Gesamtstufe über 20');
+    if (c.klassen.length > 1) {
+      for (const k of c.klassen) {
+        const d = R.klasse(k.id);
+        const ok = d.hauptOder ? d.haupt.some(a => b.att[a] >= 13) : d.haupt.every(a => b.att[a] >= 13);
+        if (!ok) o.klasse.push(`Klassenkombination: ${d.name} braucht ${d.haupt.map(attrName).join(d.hauptOder ? ' oder ' : ' und ')} 13`);
+      }
+    }
+    c.klassen.forEach((k, i) => {
+      const d = R.klasse(k.id), w = k.wahlen, p = i === 0 ? d : d.multi, n = d.name;
+      const nSkills = i === 0 ? d.skills.n : d.multi.skills || 0;
+      fehlt('wahlen', anz(w.skills), nSkills, `${n}: Fertigkeiten`);
+      if (p.werkzeugWahl) fehlt('wahlen', anz(w.werkzeuge), p.werkzeugWahl.n, `${n}: Werkzeug/Instrument`);
+      if (k.stufe >= 3 && !k.unterklasse) o.klasse.push(`${n}: Unterklasse`);
+      if (d.meisterschaft) fehlt('wahlen', anz(w.meisterschaft), d.meisterschaft[k.stufe - 1], `${n}: Waffenbeherrschung`);
+      fehlt('wahlen', anz(w.expertise), R.expertisePlaetze(k), `${n}: Expertise`);
+      (d.auswahlen || []).forEach(a => fehlt('wahlen', anz(w[a.key]), R.wahlAnzahl(k, a), `${n}: ${a.titel}`));
+      const uk = R.unterklasseVon(k);
+      if (uk?.wahl && !w[uk.wahl.key]) o.wahlen.push(`${uk.name}: ${uk.wahl.titel}`);
+      if (uk?.auswahl) fehlt('wahlen', anz(w[uk.auswahl.key]), R.wahlAnzahl(k, uk.auswahl), `${uk.name}: ${uk.auswahl.titel}`);
+      R.stilPlaetze(k).forEach(p2 => { if (!w.kampfstil?.[p2]) o.wahlen.push(`${n}: Kampfstil`); });
+      R.ASI_STUFEN(k).forEach(s => { if (!w.asi?.[s]) o.wahlen.push(`${n} Stufe ${s}: Talent`); });
+      if (k.id === 'kleriker' && !w.ordnung) o.wahlen.push('Göttliche Ordnung');
+      if (k.id === 'druide' && !w.ordnung) o.wahlen.push('Urtümliche Ordnung');
+      if (k.id === 'druide' && k.stufe >= 3 && !w.land) o.wahlen.push('Art des Landes');
+      if (k.id === 'hexenmeister') fehlt('wahlen', anz(w.anrufungen), d.werte['Schauerliche Anrufungen'][k.stufe - 1], 'Anrufungen');
+      if (k.id === 'zauberer' && k.stufe >= 2) fehlt('wahlen', anz(w.metamagie), k.stufe >= 17 ? 6 : k.stufe >= 10 ? 4 : 2, 'Metamagie');
+      if (k.id === 'schurke' && !w.sprache) o.wahlen.push('Schurke: zusätzliche Sprache');
+      if (k.id === 'waldlaeufer' && k.stufe >= 2) fehlt('wahlen', anz(w.sprachen), 2, 'Waldläufer: Sprachen');
+      const z = R.zauberInfo(c, k);
+      if (z) {
+        fehlt('zauber', anz(w.tricks), z.tricks, `${n}: Zaubertricks`);
+        if (z.buch) fehlt('zauber', anz(w.buch), z.buch, 'Zauberbuch');
+        fehlt('zauber', anz(w.zauber), z.vorbereitet, `${n}: vorbereitete Zauber`);
+        z.arkanum.forEach(g => { if (!w.arkanum?.[g]) o.zauber.push(`Arkanum ${g}. Grad`); });
+      }
+    });
+    for (const t of b.talente) {
+      const w = c.talentWahl[t.key] || {};
+      if (t.name === 'Begabt') fehlt('wahlen', anz(w.uebungen), 3, `Begabt (${t.quelle})`);
+      const def = DB.talentMap.get(t.name) || {};
+      if (def.skillWahl) fehlt('wahlen', anz(w.uebungen), def.skillWahl.n, `${t.name}: Fertigkeiten`);
+      if (def.expertiseWahl && !w.expertise) o.wahlen.push(`${t.name}: Expertise`);
+      if (def.sprachWahl && !w.sprache) o.wahlen.push(`${t.name}: Sprache`);
+      if (def.zauberAttr && !w.attr) o.wahlen.push(`${t.name}: Attribut zum Zauberwirken`);
+      if (t.name === 'Attributswerterhöhung' && !(w.a1 && w.a2)) o.wahlen.push(`Attributswerterhöhung (${t.quelle})`);
+      if ((t.name === 'Ringer' || DB.talentMap.get(t.name)?.kat === 'EPIC_BOON') && !w.a1) o.wahlen.push(`${t.name}: Attribut`);
+      if (def.asi && R.asiAttribute(c, def).length > 1 && !w.a1) o.wahlen.push(`${t.name}: Attribut`);
+      if (def.zauberWahl && !(w.trick && w.zauber)) o.zauber.push(`${t.name}: Zaubertrick und Zauber`);
+      if (def.zauberFrei && !w.zauber) o.zauber.push(`${t.name}: Zauber`);
+      if (def.werkzeugWahl) fehlt('wahlen', anz(w.werkzeuge), def.werkzeugWahl.n, `${t.name}: Werkzeuge`);
+      if (def.zauberAuswahl) fehlt('zauber', anz(w.auswahl), auswahlZahl(def, b), `${t.name}: Zauber`);
+      if (t.name === 'Eingeweihter der Magie') {
+        if (!(t.liste || w.liste)) o.zauber.push(`Eingeweihter der Magie (${t.quelle}): Zauberliste`);
+        fehlt('zauber', anz(w.tricks), 2, `Eingeweihter der Magie (${t.quelle}): Zaubertricks`);
+        if (!w.attr) o.zauber.push(`Eingeweihter der Magie (${t.quelle}): Attribut`);
+        if (!w.zauber) o.zauber.push(`Eingeweihter der Magie (${t.quelle}): Zauber 1. Grades`);
+      }
+    }
+    if (!hg) o.hintergrund.push('Hintergrund wählen');
+    if (c.hintergrund.id === 'eigen') {
+      fehlt('hintergrund', anz(c.hintergrund.attribute), 3, 'Attribute');
+      fehlt('hintergrund', anz(c.hintergrund.skills), 2, 'Fertigkeiten');
+      if (!c.hintergrund.talent) o.hintergrund.push('Herkunftstalent');
+    }
+    if (hg && !hg.werkzeug) o.hintergrund.push('Werkzeug');
+    if (!sp) o.spezies.push('Spezies wählen');
+    else {
+      if (sp.optionen && !c.spezies.option) o.spezies.push(sp.wahlName);
+      if (sp.zauberAttr && !c.spezies.zauberAttr) o.spezies.push('Attribut zum Zauberwirken');
+      if (sp.skillWahl && !c.spezies.skill) o.spezies.push('Fertigkeit');
+      if (sp.skillWahl && sp.skillN > 1 && !c.spezies.skill2) o.spezies.push('Zweite Fertigkeit');
+      if (sp.werkzeugWahl && !c.spezies.werkzeug) o.spezies.push('Werkzeug');
+      if (sp.talentWahl && !c.spezies.talent) o.spezies.push('Herkunftstalent');
+    }
+    fehlt('spezies', anz(c.sprachen), 2, 'Sprachen');
+    fehlt('attribute', C.ATTR.filter(a => c.werte.zuweisung[a.id]).length, 6, 'Werte zuweisen');
+    if (c.werte.methode === 'punkt' && punkte() > 27) o.attribute.push('Mehr als 27 Punkte verbraucht');
+    if (hg) fehlt('attribute', C.ATTR.reduce((s, a) => s + (R.boostErlaubt(c, a.id) ? c.boost.werte[a.id] || 0 : 0), 0), 3, 'Hintergrundbonus verteilen');
+    if (b.inv.muenzen < 0) o.ausruestung.push('Zu wenig Geld');
+    if (b.inv.budget && b.inv.budget.rest < 0) o.ausruestung.push('Hintergrundpaket über 50 GM');
+    if (!c.name.trim()) o.details.push('Name');
+    if (!c.gesinnung) o.details.push('Gesinnung');
+    return o;
+  }
+
+  // ---------- Schritt: Klasse ----------
+  function sKlasse() {
+    const gesamt = R.gesamtstufe(c);
+    return c.klassen.map((k, i) => {
+      const d = R.klasse(k.id);
+      const andere = c.klassen.filter((_, j) => j !== i).map(x => x.id);
+      const unter = DB.unterklassen.filter(u => u.klasse === k.id).map(u => u.name);
+      return karte(c.klassen.length > 1 ? (i === 0 ? 'Startklasse' : 'Zusatzklasse') : 'Klasse', `
+        <div class="zeile">
+          ${feld('Klasse', `<select data-klasse="${i}" id="f-klasse-${i}">${DB.klassen.map(x => option(x.id, x.name, k.id, andere.includes(x.id))).join('')}</select>`)}
+          ${feld('Stufe', select(`klassen.${i}.stufe`, Array.from({ length: 20 }, (_, n) => [n + 1, String(n + 1), gesamt - k.stufe + n + 1 > 20]), null, 'data-num'))}
+          ${k.stufe >= 3 ? feld('Unterklasse', select(`klassen.${i}.unterklasse`, unter)) : ''}
+          ${i > 0 ? `<button data-act="klasse-weg" data-i="${i}">Entfernen</button>` : ''}
+        </div>
+        <p class="klein">Trefferpunktewürfel W${d.tw} · Hauptattribut ${d.haupt.map(attrName).join(d.hauptOder ? ' oder ' : ' und ')} · Rettungswürfe ${d.rettung.map(attrName).join(', ')}</p>
+        ${details('Klassenmerkmale bis Stufe ' + k.stufe, R.merkmale({ klassen: [k] }).map(m => details(`${esc(m.quelle)}: ${esc(m.name)}`, md(m.text))).join(''))}`);
+    }).join('') + (c.klassen.length < DB.klassen.length && gesamt < 20 ? `<button data-act="klasse-neu">+ Klassenkombination (weitere Klasse)</button>` : '') +
+      (gesamt > 1 ? karte('Trefferpunkte ab Stufe 2', tpBlock()) : '');
+  }
+
+  function tpBlock() {
+    const b = R.berechne(c);
+    return `<div class="zeile">${feld('Methode', select('tp.modus', [['fix', 'Fester Wert'], ['wurf', 'Würfeln']], null))}<strong>TP-Maximum: ${b.tp.tp}</strong>
+      ${c.tp.modus === 'wurf' ? `<button data-act="tp-wuerfeln">Fehlende würfeln</button>` : ''}</div>` +
+      (c.tp.modus === 'wurf' ? `<p class="klein">Trage deine Würfelergebnisse ein oder würfle hier (ohne KON-Modifikator). Leere Felder zählen mit dem festen Wert.</p><div class="zeile">${b.tp.zeilen.slice(1).map(z =>
+        feld(`${esc(z.klasse)} ${z.stufe} (W${z.tw})`, eingabe(`tp.wuerfe.${z.key}`, 'number', `min="1" max="${z.tw}" data-max="${z.tw}"`), 'schmal')).join('')}</div>` : '');
+  }
+
+  // ---------- Schritt: Hintergrund ----------
+  function sHintergrund() {
+    const h = c.hintergrund, hg = R.hintergrund(c);
+    const wahl = karte('Hintergrund', `<div class="chips">${[...DB.hintergruende, { id: 'eigen', name: 'Eigener Hintergrund' }].map(x =>
+      `<button class="chip${h.id === x.id ? ' an' : ''}" data-act="hg" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`);
+    const herkunftstalente = R.herkunftstalente().map(talentOption);
+    if (h.id === 'eigen') {
+      return wahl + karte('Eigener Hintergrund (Spielleiterhandbuch 2024)', `
+        ${feld('Name des Hintergrunds', eingabe('hintergrund.name', 'text', 'placeholder="z. B. Leuchtturmwärter"'))}
+        <h4>1. Drei Attribute</h4>${attrAuswahl()}
+        <h4>2. Ein Herkunftstalent</h4>${select('hintergrund.talent', herkunftstalente)}
+        ${h.talent ? md(DB.talentMap.get(h.talent)?.text || '') : ''}
+        <h4>3. Zwei Fertigkeiten</h4>${auswahl('hintergrund.skills', Object.keys(C.FERTIGKEITEN), 2)}
+        <h4>4. Ein Werkzeug</h4>${select('hintergrund.werkzeug', C.WERKZEUGE)}
+        <p class="klein">5. Die Ausrüstung im Wert von 50 GM stellst du im Schritt „Ausrüstung“ zusammen.</p>`);
+    }
+    if (!hg) return wahl;
+    const basis = DB.hintergruende.find(x => x.id === h.id), optionen = R.talentOptionen(basis);
+    return wahl + karte(esc(hg.name), `
+      <dl><dt>Attribute</dt><dd>${hg.attribute.map(attrName).join(', ')}</dd>
+      <dt>Talent</dt><dd>${esc(hg.talent)}${hg.talentListe ? ` (${esc(R.klasse(hg.talentListe)?.name)})` : ''}</dd>
+      <dt>Fertigkeiten</dt><dd>${hg.skills.map(esc).join(', ')}</dd></dl>
+      ${optionen.length ? feld('Talent wählen', `<select data-bind="hintergrund.talentOption" id="f-hintergrund.talentOption">${optionen.map(n => option(...talentOption(DB.talentMap.get(n)), hg.talent)).join('')}</select>`) : ''}
+      ${basis.werkzeugGruppe ? feld('Werkzeug', select('hintergrund.werkzeug', C.WERKZEUGGRUPPEN[basis.werkzeugGruppe])) : `<p>Werkzeug: ${esc(hg.werkzeug)}</p>`}
+      ${details('Talent: ' + esc(hg.talent), md(DB.talentMap.get(hg.talent)?.text || ''))}`);
+  }
+  const attrAuswahl = () => {
+    const gew = c.hintergrund.attribute || [];
+    return `<div class="zaehler ${gew.length === 3 ? 'ok' : 'offen'}">${gew.length} / 3 gewählt</div><div class="chips">${C.ATTR.map((a, i) => {
+      const an = gew.includes(a.id), weg = !an && gew.length >= 3;
+      return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}"><input type="checkbox" id="a-${i}" data-list="hintergrund.attribute" value="${a.id}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${a.name}</label>`;
+    }).join('')}</div>`;
+  };
+
+  // ---------- Schritt: Spezies ----------
+  function sSpezies() {
+    const sp = R.spezies(c);
+    let out = karte('Spezies', `<div class="chips">${DB.spezies.map(s => `<button class="chip${sp?.name === s.name ? ' an' : ''}" data-act="spezies" data-id="${esc(s.id || s.name)}">${esc(s.name)}</button>`).join('')}</div>`);
+    if (sp) {
+      const herkunft = R.herkunftstalente().map(talentOption);
+      out += karte(esc(sp.name), `
+        <div class="zeile">${sp.groessen.length > 1 ? feld('Größenkategorie', select('spezies.groesse', sp.groessen, null)) : `<p>Größe: ${esc(sp.groessen[0])}</p>`}
+        <p>Bewegungsrate: ${String(sp.tempo).replace('.', ',')} m</p>${sp.dunkelsicht ? `<p>Dunkelsicht: ${sp.dunkelsicht} m</p>` : ''}</div>
+        ${sp.optionen ? `<h4>${esc(sp.wahlName)}</h4><div class="optionen">${sp.optionen.map(o => `<button class="option${c.spezies.option === o.name ? ' an' : ''}" data-act="sp-option" data-id="${esc(o.name)}"><strong>${esc(o.name)}</strong><span>${esc(o.text)}</span></button>`).join('')}</div>` : ''}
+        ${sp.zauberAttr ? feld('Attribut zum Zauberwirken', select('spezies.zauberAttr', [['int', 'Intelligenz'], ['wis', 'Weisheit'], ['cha', 'Charisma']])) : ''}
+        ${sp.skillWahl === 'alles' ? feld('Fertigkeit oder Werkzeug', select('spezies.skill', [...Object.keys(C.FERTIGKEITEN), ...C.WERKZEUGE]))
+          : sp.skillWahl ? feld('Fertigkeit', select('spezies.skill', sp.skillWahl.filter(x => x !== c.spezies.skill2))) : ''}
+        ${sp.skillN > 1 ? feld('Zweite Fertigkeit', select('spezies.skill2', sp.skillWahl.filter(x => x !== c.spezies.skill))) : ''}
+        ${sp.werkzeugWahl ? feld('Werkzeug', select('spezies.werkzeug', C.WERKZEUGE)) : ''}
+        ${sp.trickWahl ? feld('Zaubertrick (Feengabe)', select('spezies.trick', R.uniq([sp.trickStandard, ...R.zauberliste(sp.trickWahl, 0, 0).map(x => x.name)]), null)) : ''}
+        ${sp.talentWahl ? feld('Herkunftstalent', select('spezies.talent', herkunft)) : ''}
+        <h4>Merkmale</h4>${(sp.merkmale || []).map(m => `<p><strong>${esc(m.name)}${m.ab > 1 ? ` (ab Stufe ${m.ab})` : ''}:</strong> ${esc(m.text)}</p>`).join('')}`);
+    }
+    return out + karte('Sprachen', `<p class="klein">Gemeinsprache plus zwei Standardsprachen.</p>${auswahl('sprachen', C.SPRACHEN_STANDARD, 2)}`);
+  }
+
+  // ---------- Schritt: Attributswerte ----------
+  const KOSTEN = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+  const punkte = () => C.ATTR.reduce((s, a) => s + (KOSTEN[c.werte.zuweisung[a.id]] || 0), 0);
+  const w = n => 1 + Math.floor(Math.random() * n);
+
+  function sAttribute() {
+    const m = c.werte.methode, b = R.berechne(c), hg = R.hintergrund(c);
+    const methoden = [['standard', 'Standardsatz'], ['wurf', 'Website würfeln lassen'], ['eigen', 'Eigene Würfe eintragen'], ['punkt', 'Punktkosten'], ['frei', 'Freie Eingabe']];
+    let kopf = `<div class="chips">${methoden.map(([v, l]) => `<button class="chip${m === v ? ' an' : ''}" data-act="methode" data-id="${v}">${l}</button>`).join('')}</div>`;
+    if (m === 'wurf') kopf += `<p><button data-act="attr-wuerfeln">${c.werte.wurfDetails.length ? 'Neu würfeln' : '6 × 4W6 würfeln'}</button></p>
+      <div class="zeile">${c.werte.wurfDetails.map(d => `<div class="wurf"><strong>${d.summe}</strong><span>${d.w.map((x, i) => i === 3 ? `<s>${x}</s>` : x).join(' · ')}</span></div>`).join('')}</div>`;
+    if (m === 'eigen') kopf += `<p class="klein">Trage deine sechs gewürfelten Ergebnisse (3–18) ein und weise sie unten zu.</p><div class="zeile">${[0, 1, 2, 3, 4, 5].map(i => feld('Wurf ' + (i + 1), eingabe(`werte.pool.${i}`, 'number', 'min="3" max="18" data-max="18"'), 'schmal')).join('')}</div>`;
+    if (m === 'punkt') kopf += `<div class="zaehler ${punkte() <= 27 ? 'ok' : 'offen'}">${punkte()} / 27 Punkte verbraucht</div>`;
+    if (m === 'standard' && c.klassen[0]) kopf += `<p><button data-act="vorschlag">Vorschlag für ${esc(R.klasse(c.klassen[0].id).name)} übernehmen</button></p>`;
+
+    const pool = c.werte.pool.map(Number).filter(Boolean);
+    const zuweisung = a => {
+      const v = c.werte.zuweisung[a.id];
+      if (m === 'frei') return eingabe(`werte.zuweisung.${a.id}`, 'number', 'min="1" max="20" data-max="20"');
+      if (m === 'punkt') return select(`werte.zuweisung.${a.id}`, Object.keys(KOSTEN).map(Number).map(x => [x, `${x} (${KOSTEN[x]} P.)`]), '–', 'data-num');
+      const andere = C.ATTR.filter(x => x.id !== a.id).map(x => Number(c.werte.zuweisung[x.id])).filter(Boolean);
+      const rest = [...pool];
+      andere.forEach(x => { const i = rest.indexOf(x); if (i >= 0) rest.splice(i, 1); });
+      return select(`werte.zuweisung.${a.id}`, R.uniq(rest).sort((x, y) => y - x).map(x => [x, x]), v ? `– (${v} zurücklegen)` : '–', 'data-num');
+    };
+    const summe = C.ATTR.reduce((s, a) => s + (R.boostErlaubt(c, a.id) ? c.boost.werte[a.id] || 0 : 0), 0);
+    const bonusKnoepfe = a => {
+      if (!hg) return '';
+      const erlaubt = R.boostErlaubt(c, a.id), ist = erlaubt ? c.boost.werte[a.id] || 0 : 0;
+      return `<div class="bonus" role="group" aria-label="Hintergrundbonus ${a.name}">${[0, 1, 2].map(n =>
+        `<button class="chip${ist === n ? ' an' : ''}" id="b-${a.id}-${n}" data-act="bonus" data-id="${a.id}" data-n="${n}" aria-pressed="${ist === n}"${erlaubt ? '' : ' disabled'}>${n ? '+' + n : '–'}</button>`).join('')}</div>`;
+    };
+    const bonusInfo = hg ? `<div class="zaehler ${summe === 3 ? 'ok' : 'offen'}">Hintergrundbonus (${esc(hg.name)}): ${summe} / 3 Punkte verteilt</div>
+      <p class="klein">Direkt am Attribut wählen und jederzeit ändern: einmal +2 und einmal +1, oder dreimal +1.</p>
+      ${hg.id === 'eigen' ? '' : `<label class="klein"><input type="checkbox" data-frei id="f-frei"${c.boost.frei ? ' checked' : ''}> Bonus frei auf alle Attribute verteilen (Hausregel; sonst nur ${hg.attribute.map(attrName).join(', ')})</label>`}`
+      : '<p class="hinweis">Wähle einen Hintergrund, um den Bonus zu verteilen.</p>';
+    return karte('Attributswerte', kopf) + karte('Zuweisen', `${bonusInfo}<div class="attribute">${C.ATTR.map(a => `<div class="attr"><h4>${a.name}</h4>${zuweisung(a)}
+      ${bonusKnoepfe(a)}<div class="gross">${b.att[a.id]}</div><div>${R.vz(R.mod(b.att[a.id]))}</div></div>`).join('')}</div>
+      <p class="klein">Große Zahl: Endwert inklusive Hintergrund, Talenten und Klassenmerkmalen.</p>`);
+  }
+
+  // ---------- Schritt: Entscheidungen ----------
+  function sWahlen() {
+    const b = R.berechne(c);
+    const quellen = R.fertigkeitsquellen(c);
+    const ohne = q => quellen.filter(x => x.quelle !== q).map(x => x.s);
+    let out = '';
+    c.klassen.forEach((k, i) => {
+      const d = R.klasse(k.id), p = i === 0 ? d : d.multi, base = `klassen.${i}.wahlen`, wk = k.wahlen;
+      let t = '';
+      const nSkills = i === 0 ? d.skills.n : d.multi.skills || 0;
+      if (nSkills) t += `<h4>Fertigkeiten</h4>${auswahl(base + '.skills', d.skills.liste, nSkills, ohne('k' + i))}`;
+      if (p.werkzeugWahl) t += `<h4>Werkzeug / Instrument</h4>${auswahl(base + '.werkzeuge', C.WERKZEUGGRUPPEN[p.werkzeugWahl.gruppe], p.werkzeugWahl.n)}`;
+      if (k.id === 'barbar' && k.stufe >= 3) t += feld('Urwissen: weitere Fertigkeit', select(base + '.urwissen', d.skills.liste.filter(x => !ohne('urwissen' + i).includes(x))));
+      if (k.id === 'barde' && k.stufe >= 3 && k.unterklasse === 'Schule des Wissens') t += `<h4>Zusätzliches Wissen</h4>${auswahl(base + '.wissen', Object.keys(C.FERTIGKEITEN), 3, ohne('wissen' + i))}`;
+      if (R.expertisePlaetze(k)) {
+        let liste = R.geuebteFertigkeiten(c);
+        if (k.id === 'magier') liste = liste.filter(x => ['Arkane Kunde', 'Geschichte', 'Heilkunde', 'Nachforschungen', 'Naturkunde', 'Religion'].includes(x));
+        t += `<h4>Expertise</h4>${liste.length ? auswahl(base + '.expertise', liste, R.expertisePlaetze(k)) : '<p>Wähle zuerst Fertigkeiten.</p>'}`;
+      }
+      if (k.id === 'kleriker') t += feld('Göttliche Ordnung', select(base + '.ordnung', [['Beschützer', 'Beschützer (Kriegswaffen, schwere Rüstung)'], ['Thaumaturg', 'Thaumaturg (+1 Zaubertrick, Wissensbonus)']]));
+      if (k.id === 'druide') t += feld('Urtümliche Ordnung', select(base + '.ordnung', [['Magier', 'Magier (+1 Zaubertrick, Wissensbonus)'], ['Wächter', 'Wächter (Kriegswaffen, mittelschwere Rüstung)']]));
+      if (k.id === 'druide' && k.stufe >= 3) t += feld('Zirkel des Landes: Art des Landes', select(base + '.land', Object.keys(C.LAENDER)));
+      R.stilPlaetze(k).forEach(pl => {
+        const andere = b.talente.filter(x => x.key !== `stil-${k.id}-${pl}`).map(x => x.name);
+        const stile = DB.talente.filter(x => x.kat === 'FIGHTING_STYLE').map(x => [x.name, x.name, andere.includes(x.name)]);
+        if (k.id === 'paladin') stile.push(['zauberkrieger', 'Gesegneter Krieger (2 Klerikerzaubertricks)']);
+        if (k.id === 'waldlaeufer') stile.push(['zauberkrieger', 'Druidischer Krieger (2 Druidenzaubertricks)']);
+        t += feld('Kampfstil', select(`${base}.kampfstil.${pl}`, stile));
+        const s = wk.kampfstil?.[pl];
+        if (s && s !== 'zauberkrieger') t += md(DB.talentMap.get(s)?.text || '');
+      });
+      if (d.meisterschaft) {
+        const ueb = R.ruestungsuebungen(c).waffen;
+        const waffen = DB.gegenstaende.filter(g => g.waffe && (!d.meisterschaftNah || !g.waffe.fern) && (!g.waffe.kriegs || ueb.includes('kriegs') || /Finesse|Leicht/.test(g.waffe.eigenschaften)));
+        t += `<h4>Waffenbeherrschung</h4>${auswahl(base + '.meisterschaft', waffen.map(g => g.name), d.meisterschaft[k.stufe - 1], [], Object.fromEntries(waffen.map(g => [g.name, `${g.waffe.beherrschung} · ${g.waffe.schaden} ${g.waffe.art}`])))}`;
+      }
+      if (k.id === 'hexenmeister') {
+        const max = d.werte['Schauerliche Anrufungen'][k.stufe - 1];
+        const gew = wk.anrufungen || [];
+        t += `<h4>Schauerliche Anrufungen</h4><div class="zaehler ${gew.length === max ? 'ok' : 'offen'}">${gew.length} / ${max} gewählt</div><div class="optionen">` + C.ANRUFUNGEN.map((a, n) => {
+          const erlaubt = k.stufe >= a.ab && (!a.braucht || gew.includes(a.braucht));
+          const an = gew.includes(a.name);
+          if (!erlaubt && !an) return '';
+          return `<label class="option${an ? ' an' : ''}"><input type="checkbox" id="inv-${n}" data-list="${base}.anrufungen" value="${esc(a.name)}"${an ? ' checked' : ''}${!an && gew.length >= max ? ' disabled' : ''}><strong>${esc(a.name)}</strong><span>${esc(a.text)}</span></label>`;
+        }).join('') + '</div>';
+        gew.forEach((n, j) => {
+          if (n === 'Lektionen der Ältesten') t += feld('Lektionen der Ältesten: Herkunftstalent', select(`${base}.invTalent.${j}`, R.herkunftstalente().map(talentOption)));
+        });
+      }
+      if (k.id === 'zauberer' && k.stufe >= 2) {
+        const max = k.stufe >= 17 ? 6 : k.stufe >= 10 ? 4 : 2;
+        t += `<h4>Metamagie</h4>${auswahl(base + '.metamagie', C.METAMAGIE.map(x => x.name), max, [], Object.fromEntries(C.METAMAGIE.map(x => [x.name, `${x.kosten} Zaubereipunkte: ${x.text}`])))}`;
+      }
+      if (k.id === 'schurke') t += feld('Zusätzliche Sprache', select(base + '.sprache', [...C.SPRACHEN_STANDARD, ...C.SPRACHEN_SELTEN.filter(x => x !== 'Diebessprache')]));
+      if (k.id === 'waldlaeufer' && k.stufe >= 2) t += `<h4>Zwei Sprachen</h4>${auswahl(base + '.sprachen', [...C.SPRACHEN_STANDARD, ...C.SPRACHEN_SELTEN], 2, c.sprachen)}`;
+      (d.auswahlen || []).forEach(a => {
+        const max = R.wahlAnzahl(k, a);
+        if (max) t += `<h4>${esc(a.titel)}</h4>${auswahl(`${base}.${a.key}`, a.gruppen.filter(g => k.stufe >= g.ab).flatMap(g => g.werte), max)}`;
+      });
+      const uk = R.unterklasseVon(k);
+      if (uk?.wahl) t += feld(uk.wahl.titel, select(`${base}.${uk.wahl.key}`, uk.wahl.optionen.map(x => x.name)));
+      if (uk?.auswahl) {
+        const a = uk.auswahl, max = R.wahlAnzahl(k, a);
+        if (max) t += `<h4>${esc(a.titel)}</h4>${auswahl(`${base}.${a.key}`, a.optionen.map(x => x.name), max, a.skills ? quellen.filter(x => x.quelle !== 'uk' + i).map(x => x.s) : [], Object.fromEntries(a.optionen.map(x => [x.name, x.text || ''])))}`
+          + (wk[a.key] || []).map(n => { const x = a.optionen.find(y => y.name === n); return x?.text ? details(esc(n), md(x.text)) : ''; }).join('');
+      }
+      R.ASI_STUFEN(k).forEach(s => {
+        const epic = s === 19;
+        const genommen = b.talente.filter(x => x.key !== `asi-${k.id}-${s}` && !['Begabt', 'Attributswerterhöhung'].includes(x.name)).map(x => x.name);
+        // Voraussetzungen: Folgetalente nur mit dem Grundtalent, höchstens ein Drachenmal.
+        const andere = b.talente.filter(x => x.key !== `asi-${k.id}-${s}`).map(x => DB.talentMap.get(x.name)).filter(Boolean);
+        const erfuellt = x => (!x.braucht || andere.some(y => y.name === x.braucht)) && (!x.brauchtKat || andere.some(y => y.kat === x.brauchtKat)) && (x.kat !== 'MARK' || !andere.some(y => y.kat === 'MARK'));
+        const gew = wk.asi?.[s];
+        const liste = DB.talente.filter(x => x.name === gew || (erfuellt(x) && (epic ? x.kat !== 'FIGHTING_STYLE' || d.kampfstil : ['GENERAL', 'ORIGIN', 'DARK', 'MARK'].includes(x.kat) || (x.kat === 'FIGHTING_STYLE' && d.kampfstil))));
+        t += feld(`Stufe ${s}: ${epic ? 'Epische Gabe / Talent' : 'Talent'}`, select(`${base}.asi.${s}`, liste.map(x => [...talentOption(x), genommen.includes(x.name)])));
+      });
+      if (t) out += karte(`${esc(d.name)} (Stufe ${k.stufe})`, t);
+    });
+    out += b.talente.map(t => talentKarte(t, quellen)).join('');
+    return out || karte('', '<p>Hier gibt es für diesen Charakter nichts zu wählen.</p>');
+  }
+
+  function talentKarte(t, quellen) {
+    const def = DB.talentMap.get(t.name), base = `talentWahl.${t.key}`, w = c.talentWahl[t.key] || {};
+    let inner = '';
+    const attrs = (ids) => ids.map(x => [x, attrName(x)]);
+    if (t.name === 'Attributswerterhöhung') inner = `<div class="zeile">${feld('+1 auf', select(base + '.a1', attrs(C.ATTR.map(a => a.id))))}${feld('+1 auf', select(base + '.a2', attrs(C.ATTR.map(a => a.id))))}</div><p class="klein">Zweimal dasselbe Attribut = +2.</p>`;
+    else if (t.name === 'Ringer') inner = feld('+1 auf', select(base + '.a1', attrs(['str', 'dex'])));
+    else if (def?.kat === 'EPIC_BOON') inner = feld('+1 auf', select(base + '.a1', attrs(C.ATTR.map(a => a.id))));
+    else if (t.name === 'Begabt') {
+      const belegt = quellen.filter(x => x.quelle !== t.key).map(x => x.s);
+      inner = auswahl(base + '.uebungen', [...Object.keys(C.FERTIGKEITEN), ...C.WERKZEUGE], 3, belegt);
+    } else if (t.name === 'Eingeweihter der Magie') return '';
+    else {
+      const belegt = quellen.filter(x => x.quelle !== t.key).map(x => x.s);
+      const alle = Object.keys(C.FERTIGKEITEN);
+      if (def?.skillWahl) inner += `<h4>Fertigkeiten</h4>${auswahl(base + '.uebungen', def.skillWahl.liste || alle, def.skillWahl.n, belegt)}`;
+      if (def?.expertiseWahl) inner += feld('Expertise in', select(base + '.expertise', R.geuebteFertigkeiten(c)));
+      if (def?.werkzeugWahl) inner += `<h4>Werkzeuge</h4>${auswahl(base + '.werkzeuge', C.WERKZEUGGRUPPEN[def.werkzeugWahl.gruppe], def.werkzeugWahl.n)}`;
+      if (def?.sprachWahl) inner += feld('Zusätzliche Sprache', select(base + '.sprache', [...C.SPRACHEN_STANDARD, ...C.SPRACHEN_SELTEN].filter(x => !c.sprachen.includes(x))));
+      if (def?.zauberAttr) inner += feld('Attribut zum Zauberwirken', select(base + '.attr', attrs(['int', 'wis', 'cha'])));
+      if (def?.asi) { const a = R.asiAttribute(c, def); inner += a.length > 1 ? feld('+1 auf', select(base + '.a1', attrs(a))) : `<p>+1 ${attrName(a[0])}</p>`; }
+      if (!inner) return '';
+    }
+    return karte(`${esc(t.name)} <small>(${esc(t.quelle)})</small>`, inner);
+  }
+
+  // ---------- Schritt: Zauber ----------
+  function sZauber() {
+    const b = R.berechne(c);
+    let out = '';
+    c.klassen.forEach((k, i) => {
+      const d = R.klasse(k.id), z = R.zauberInfo(c, k), base = `klassen.${i}.wahlen`, wk = k.wahlen;
+      let t = '';
+      if (z) {
+        const pl = z.maxGrad;
+        if (z.tricks) t += `<h4>Zaubertricks</h4>${zauberWahl(base + '.tricks', R.zauberliste([z.trickListe], 0, 0, z.extra), z.tricks)}`;
+        if (z.buch) {
+          t += `<h4>Zauberbuch</h4>${zauberWahl(base + '.buch', R.zauberliste(['magier'], 1, pl, z.extra), z.buch)}
+            <h4>Vorbereitete Zauber (aus dem Zauberbuch)</h4>${zauberWahl(base + '.zauber', (wk.buch || []).map(n => DB.zauberMap.get(n)).filter(x => x && x.stufe <= pl), z.vorbereitet)}`;
+        } else t += `<h4>Vorbereitete Zauber (bis ${pl}. Grad)</h4>${zauberWahl(base + '.zauber', R.zauberliste(z.listen, 1, pl, z.extra), z.vorbereitet)}`;
+        z.arkanum.forEach(g => { t += feld(`Mystisches Arkanum (${g}. Grad)`, select(`${base}.arkanum.${g}`, R.zauberliste(['hexenmeister'], g, g).map(x => x.name))); });
+      }
+      const immer = R.immerVorbereitet(k);
+      if (immer.length) t += `<h4>Stets vorbereitet (zählen nicht mit)</h4>${immer.map(zauberDetail).join('')}`;
+      if (R.stilPlaetze(k).some(p => wk.kampfstil?.[p] === 'zauberkrieger')) t += `<h4>Kampfstil-Zaubertricks</h4>${zauberWahl(base + '.kriegerTricks', R.zauberliste([k.id === 'paladin' ? 'kleriker' : 'druide'], 0, 0), 2)}`;
+      if (k.id === 'barde' && k.stufe >= 6 && k.unterklasse === 'Schule des Wissens') t += `<h4>Magische Entdeckungen</h4>${zauberWahl(base + '.entdeckungen', R.zauberliste(['kleriker', 'druide', 'magier'], 0, z.maxGrad), 2)}`;
+      if (k.id === 'hexenmeister' && wk.anrufungen?.includes('Pakt des Buches')) {
+        t += `<h4>Buch der Schatten: 3 Zaubertricks</h4>${zauberWahl(base + '.buchTricks', R.zauberliste(R.alleListen(), 0, 0), 3)}
+          <h4>Buch der Schatten: 2 Rituale 1. Grades</h4>${zauberWahl(base + '.buchRituale', R.zauberliste(R.alleListen(), 1, 1).filter(x => x.ritual), 2)}`;
+      }
+      if (t) out += karte(esc(d.name), t);
+    });
+    b.talente.filter(t => t.name === 'Eingeweihter der Magie').forEach(t => {
+      const base = `talentWahl.${t.key}`, w = c.talentWahl[t.key] || {};
+      const liste = t.liste || w.liste;
+      out += karte(`Eingeweihter der Magie <small>(${esc(t.quelle)})</small>`, `<div class="zeile">
+        ${t.liste ? `<p>Zauberliste: ${esc(R.klasse(t.liste).name)}</p>` : feld('Zauberliste', select(base + '.liste', [['kleriker', 'Kleriker'], ['druide', 'Druide'], ['magier', 'Magier']]))}
+        ${feld('Attribut', select(base + '.attr', [['int', 'Intelligenz'], ['wis', 'Weisheit'], ['cha', 'Charisma']]))}</div>
+        ${liste ? `<h4>2 Zaubertricks</h4>${zauberWahl(base + '.tricks', R.zauberliste([liste], 0, 0), 2)}
+        ${feld('Zauber 1. Grades', select(base + '.zauber', R.zauberliste([liste], 1, 1).map(x => x.name)))}${zauberDetail(w.zauber)}` : ''}`);
+    });
+    b.talente.forEach(t => {
+      const def = DB.talentMap.get(t.name) || {}, base = `talentWahl.${t.key}`, w = c.talentWahl[t.key] || {};
+      const namen = l => l.map(x => x.name);
+      let inner = '';
+      if (def.zauberWahl) inner = feld('Zaubertrick', select(base + '.trick', namen(R.zauberliste([def.zauberWahl.liste], 0, 0)))) +
+        feld('Zauber 1. Grades', select(base + '.zauber', namen(R.zauberliste([def.zauberWahl.liste], 1, 1)))) + zauberDetail(w.trick) + zauberDetail(w.zauber);
+      if (def.zauberFrei) inner = feld(`Zauber (bis ${def.zauberFrei.max}. Grad)`, select(base + '.zauber', namen(R.zauberliste([def.zauberFrei.liste], 1, def.zauberFrei.max, def.zauberFrei.extra)))) + zauberDetail(w.zauber);
+      if (def.zauberAuswahl) inner += `<h4>Zauber zur Wahl (1. Grad)</h4>${zauberWahl(base + '.auswahl', auswahlListe(def), auswahlZahl(def, b))}`;
+      if (inner) out += karte(`${esc(t.name)} <small>(${esc(t.quelle)})</small>`, inner);
+    });
+    const spz = b.zauber.filter(z => z.immer && !c.klassen.some(k => R.klasse(k.id).name === z.quelle) && z.quelle !== 'Talent');
+    if (spz.length) out += karte('Zauber durch Spezies und Merkmale', spz.map(z => zauberDetail(z.name)).join(''));
+    if (!out) return karte('', '<p>Dieser Charakter wirkt keine Zauber.</p>');
+    return karte('', `${feld('Zauber suchen', `<input type="search" data-filter="zauber" id="filter-zauber" value="${esc(filter.zauber)}">`)}<p class="klein">Beschreibung erscheint beim Überfahren; gewählte Zauber kannst du darunter aufklappen.</p>
+      ${einzeln([...fest, ...pakete]).some(p => p.zauber) ? '' : '<p class="hinweis">Im Moment stehen nur die SRD-Zauber zur Wahl. <label class="knopf">Zauberpaket importieren<input type="file" accept=".json" data-datei="paket" hidden></label></p>'}`) + out;
+  }
+
+  // ---------- Schritt: Ausrüstung ----------
+  const itemText = g => details(esc(g.name), window.Erklaerung.erklaere('gegenstand', g.name)?.html || '<p class="klein">Keine weitere Beschreibung.</p>');
+  const paketText = (items, gm) => [...items.map(([n, m, x]) => `${m > 1 ? m + ' × ' : ''}${n === '$instrument' ? 'Musikinstrument deiner Wahl' : n === '$werkzeug' ? 'Handwerkszeug/Instrument' : n === '$hgwerkzeug' ? 'dein gewähltes Werkzeug' : n}${x ? ` (${x})` : ''}`), `${gm} GM`].join(', ');
+
+  // Reihenfolge der Kategorien im Laden, angelehnt an das Buch.
+  const ARTEN = ['Waffe', 'Munition', 'Rüstung', 'Werkzeug', 'Instrument', 'Spielset', 'Abenteurerausrüstung', 'Fokus', 'Tiere', 'Rossharnisch', 'Sattelzeug', 'Transportmittel', 'Lebensmittel', 'Dienstleistung', 'Lebensstil', 'Reisen & Mietlinge', 'Zauberwirken'];
+  // Dienste und Verbrauchskosten kann man nicht anlegen.
+  const NICHT_ANLEGBAR = ['Lebensmittel', 'Dienstleistung', 'Lebensstil', 'Reisen & Mietlinge', 'Zauberwirken'];
+  const rang = t => (ARTEN.indexOf(t) + 1) || ARTEN.length + 1;
+
+  function gegenstandsSuche(key, aktion) {
+    const f = filter[key].toLowerCase();
+    const typen = R.uniq(DB.gegenstaende.filter(g => g.preis != null && !g.magisch).map(g => g.typ)).sort((a, b) => rang(a) - rang(b));
+    const liste = DB.gegenstaende.filter(g => (key === 'shop' && filter.shopTyp === 'magisch' ? g.magisch : !g.magisch && g.preis != null) &&
+      (key !== 'shop' || !filter.shopTyp || filter.shopTyp === 'magisch' || g.typ === filter.shopTyp) && (!f || g.name.toLowerCase().includes(f)));
+    return `<div class="zeile">${feld('Suchen', `<input type="search" data-filter="${key}" id="filter-${key}" value="${esc(filter[key])}">`)}
+      </div>
+      ${key === 'shop' ? `<div class="chips">${[['', 'Alle'], ...typen.map(t => [t, t]), ['magisch', 'Magisch (mit SL absprechen)']].map(([v, l]) => `<button class="chip${(filter.shopTyp || '') === v ? ' an' : ''}" data-act="shop-art" data-id="${esc(v)}">${esc(l)}</button>`).join('')}</div>` : ''}
+      <div class="liste">${liste.sort((a, b) => rang(a.typ) - rang(b.typ)).map((g, i) => `${g.typ !== liste[i - 1]?.typ ? `<h5>${esc(g.typ)}</h5>` : ''}<div class="eintrag"><button data-act="${aktion}" data-id="${esc(g.name)}">+</button><span>${g.text || g.info ? itemText(g) : esc(g.name)}<small>${esc(g.typ)}${g.waffe ? ` · ${g.waffe.schaden} ${g.waffe.art}` : ''}${g.ruestung ? ` · RK ${g.ruestung.rk}` : ''}</small></span><em>${g.preis != null ? R.geld(g.preis) : '—'}</em></div>`).join('') || '<p>Nichts gefunden.</p>'}</div>`;
+  }
+  const korb = (liste, pfad) => liste.map((p, i) => `<div class="eintrag"><span>${esc(p.name)}</span>
+    <input type="number" min="1" value="${p.menge}" data-menge="${pfad}.${i}" id="m-${pfad}-${i}">
+    ${pfad === 'kauf' ? `<label class="klein"><input type="checkbox" data-geschenkt="${i}" id="g-${i}"${p.geschenkt ? ' checked' : ''}> geschenkt/gefunden</label>` : ''}
+    <em>${p.geschenkt ? '—' : R.geld(R.preis(p.name) * p.menge)}</em><button data-act="weg" data-pfad="${pfad}" data-i="${i}">×</button></div>`).join('');
+
+  const angelegt = (b, n) => {
+    const art = DB.gegenstandMap.get(n)?.ruestung?.kat;
+    if (art === 'schild') return c.angelegt.schild;
+    return art ? b.aus.ruestung?.name === n : c.angelegt.getragen.includes(n);
+  };
+  function anlegen(n, an) {
+    const art = DB.gegenstandMap.get(n)?.ruestung?.kat;
+    if (art === 'schild') c.angelegt.schild = an;
+    else if (art) c.angelegt.ruestung = an ? n : 'keine';
+    else c.angelegt.getragen = an ? R.uniq([...c.angelegt.getragen, n]) : c.angelegt.getragen.filter(x => x !== n);
+  }
+
+  function sAusruestung() {
+    const b = R.berechne(c), hg = R.hintergrund(c), d = R.klasse(c.klassen[0].id);
+    let out = karte(`Startausrüstung: ${esc(d.name)}`, `<div class="optionen">${d.ausruestung.map((o, i) => `<button class="option${c.ausruestung.klasse === i ? ' an' : ''}" data-act="ausr-klasse" data-i="${i}"><strong>Option ${'ABC'[i]}</strong><span>${esc(paketText(o.items, o.gm))}</span></button>`).join('')}</div>`);
+    if (hg) {
+      const eigen = hg.id === 'eigen';
+      out += karte(`Ausrüstung durch Hintergrund: ${esc(hg.name)}`, `<div class="optionen">
+        <button class="option${c.ausruestung.hintergrund === 'paket' ? ' an' : ''}" data-act="ausr-hg" data-id="paket"><strong>Ausrüstung</strong><span>${eigen ? 'Eigenes Paket im Wert von 50 GM, Rest als Münzen' : esc(paketText(hg.paket || [], hg.gm || 0))}</span></button>
+        <button class="option${c.ausruestung.hintergrund === 'gold' ? ' an' : ''}" data-act="ausr-hg" data-id="gold"><strong>Gold</strong><span>50 GM</span></button></div>
+        ${eigen && c.ausruestung.hintergrund === 'paket' ? `<div class="zaehler ${b.inv.budget.rest >= 0 ? 'ok' : 'offen'}">${R.geld(b.inv.budget.kosten)} von 50 GM verplant, ${R.geld(b.inv.budget.rest)} übrig</div>
+          ${korb(c.hintergrund.paket, 'hintergrund.paket')}${gegenstandsSuche('paket', 'paket-add')}` : ''}`);
+    }
+    if (b.inv.pakete.length) {
+      out += karte('Teile der Startausrüstung abwählen', `<p class="klein">Was du entfernst, wird dir zum Listenpreis in Gold gutgeschrieben.</p>` + b.inv.pakete.map(p => `<div class="eintrag">
+        <span>${p.menge - p.weg < 1 ? `<s>${esc(p.name)}</s>` : `${p.menge - p.weg > 1 ? p.menge - p.weg + ' × ' : ''}${esc(p.name)}`}
+          <small>${p.quelle === 'klasse' ? 'Klasse' : 'Hintergrund'}${p.notiz ? ' · ' + esc(p.notiz) : ''}${p.weg ? ` · ${p.weg} entfernt (+${R.geld(p.weg * p.stueck)})` : ''}</small></span>
+        ${p.weg ? `<button data-act="paket-zurueck" data-id="${esc(p.key)}">Zurücknehmen</button>` : ''}
+        ${p.weg < p.menge ? `<button data-act="paket-raus" data-id="${esc(p.key)}">Entfernen (${p.stueck ? '+' + R.geld(p.stueck) : 'ohne Preis'})</button>` : ''}
+      </div>`).join(''));
+    }
+    const hoch = R.startStufenGeld(c);
+    if (hoch) {
+      out += karte('Höherstufiger Start', `<label><input type="checkbox" data-hoch id="f-hoch"${c.stufenGeld.aktiv ? ' checked' : ''}> Zusatzgeld laut Tabelle: ${hoch.fix.toLocaleString('de-DE')} GM + 1W10 × ${hoch.faktor} GM</label>
+        ${c.stufenGeld.aktiv ? `<div class="zeile">${feld('W10-Ergebnis', eingabe('stufenGeld.w10', 'number', 'min="1" max="10" data-max="10"'), 'schmal')}<button data-act="w10">Würfeln</button><strong>+${hoch.gm.toLocaleString('de-DE')} GM</strong></div>` : ''}
+        <p class="klein">Magische Gegenstände nach Absprache mit dem SL als „geschenkt“ hinzufügen.</p>`);
+    }
+    out += karte('Einkaufen', `<div class="zaehler ${b.inv.muenzen >= 0 ? 'ok' : 'offen'}">Geldbörse: ${R.geld(b.inv.muenzen)}</div>${korb(c.kauf, 'kauf')}${gegenstandsSuche('shop', 'kaufen')}
+      <div class="zeile">${feld('Eigener Gegenstand (z. B. magischer Fund)', '<input type="text" id="eigenes-item">')}<button data-act="eigen-item">Hinzufügen</button></div>`);
+    const zeilen = R.uniq(b.inv.items.map(i => i.name)).map(n => {
+      const g = DB.gegenstandMap.get(n), menge = b.inv.items.filter(i => i.name === n).reduce((x, i) => x + i.menge, 0);
+      const an = angelegt(b, n);
+      return `<div class="eintrag${an ? ' getragen' : ''}"><span>${menge > 1 ? menge + ' × ' : ''}${g ? itemText(g) : esc(n)}</span>
+        ${NICHT_ANLEGBAR.includes(g?.typ) ? '' : `<button data-act="anlegen" data-id="${esc(n)}" aria-pressed="${an}">${an ? '✓ Angelegt' : 'Anlegen'}</button>`}</div>`;
+    }).join('');
+    out += karte('Inventar & Angelegtes', `<p class="klein">Alles kann angelegt werden. Rüstung und Schild wirken auf die RK, angelegte Waffen stehen auf dem Bogen zuerst.</p>
+      <div class="zeile"><strong>RK ${b.aus.rk}</strong><button data-act="alles-an">Alles anlegen</button><button data-act="alles-ab">Alles ablegen</button></div>
+      ${b.aus.warnungen.map(w => `<p class="warnung">${esc(w)}</p>`).join('')}${zeilen}`);
+    return out;
+  }
+
+  // ---------- Schritt: Details ----------
+  function sDetails() {
+    return karte('Über deinen Charakter', `<div class="zeile">${feld('Name', eingabe('name'))}${feld('Spielername', eingabe('spieler'))}${feld('Gesinnung', select('gesinnung', C.GESINNUNGEN))}</div>
+      <div class="zeile">${feld('Alter', eingabe('alter'))}${feld('Körpergröße', eingabe('groesseText'))}${feld('Gewicht', eingabe('gewicht'))}${feld('Erfahrungspunkte', eingabe('ep'))}</div>
+      ${feld('Aussehen', `<textarea data-bind="aussehen" id="f-aussehen" rows="4">${esc(c.aussehen)}</textarea>`)}
+      ${feld('Persönlichkeit und Hintergrundgeschichte', `<textarea data-bind="geschichte" id="f-geschichte" rows="8">${esc(c.geschichte)}</textarea>`)}`);
+  }
+
+  // ---------- Schritt: Inhalte ----------
+  function sInhalte() {
+    return karte('Eigene Inhalte aus deinen Büchern', `<p>Inhaltspakete sind JSON-Dateien mit zusätzlichen Klassen, Spezies, Hintergründen, Talenten, Zaubern, Gegenständen oder Unterklassen. Sie werden <strong>nur in diesem Browser</strong> gespeichert.</p>
+      <p><label class="knopf">Paket importieren<input type="file" accept=".json" data-datei="paket" hidden></label></p>
+      ${fest.length ? `<p class="klein">Fest eingebaut: ${fest.map(p => esc(p.name)).join(', ')}</p>` : ''}
+      ${pakete.length ? `<ul>${pakete.map((p, i) => `<li>${esc(p.name)} <button data-act="paket-weg" data-i="${i}">Entfernen</button></li>`).join('')}</ul>` : '<p class="klein">Keine weiteren Pakete importiert.</p>'}`) +
+      karte('Lizenz', `<p class="klein">Dieses Werk enthält Material aus dem Systemreferenzdokument 5.2.1 („SRD 5.2.1“) von Wizards of the Coast LLC, verfügbar unter https://www.dndbeyond.com/srd. Das SRD 5.2.1 ist lizenziert gemäß Creative Commons Namensnennung 4.0 International Public License (verfügbar unter https://creativecommons.org/licenses/by/4.0/legalcode.de).</p>`);
+  }
+
+  // ---------- Schritt: Nachschlagen ----------
+  function sNachschlagen() {
+    if (!DB.nachschlagen.length) return karte('', '<p>Kein Nachschlagetext eingebaut. Er kommt mit einem Inhaltspaket.</p>');
+    const f = (filter.nach || '').toLowerCase(), kap = filter.kapitel || '';
+    const kapitel = R.uniq(DB.nachschlagen.map(x => x.kapitel));
+    const treffer = !f && !kap ? [] : DB.nachschlagen.filter(x => (!kap || x.kapitel === kap) && (!f || (x.titel + ' ' + x.text).toLowerCase().includes(f)));
+    return karte('Regeln nachschlagen', `<div class="zeile">${feld('Abschnitt', `<select data-filter="kapitel" id="filter-kapitel">${option('', 'Alle Abschnitte', kap)}${kapitel.map(k => option(k, k, kap)).join('')}</select>`)}
+      ${feld('Suchen', `<input type="search" data-filter="nach" id="filter-nach" value="${esc(filter.nach || '')}">`)}</div>
+      <p class="klein">${!f && !kap ? 'Wähle einen Abschnitt oder gib einen Suchbegriff ein.' : `${treffer.length} Treffer${treffer.length > 120 ? ' (die ersten 120 werden gezeigt)' : ''}`}</p>
+      ${treffer.slice(0, 120).map(x => details(`${esc(x.titel)} <small>${esc(x.kapitel)}</small>`, x.text.split('\n').map(p => `<p>${esc(p)}</p>`).join(''))).join('')}`);
+  }
+
+  // ---------- Erklärungen zur Auswahl ----------
+  let zuletzt = '';
+  // Welche Art von Erklärung zu einem Auswahlfeld gehört, ergibt sich aus seinem Pfad.
+  const artVon = pfad => {
+    if (/\.(skills|wissen|urwissen|expertise|uebungen|feenglanz)$|spezies\.skill2?$|\.expertise$/.test(pfad)) return 'fertigkeit';
+    if (/werkzeug|meisterschaft/.test(pfad)) return 'gegenstand';
+    if (/talent|\.asi\.|kampfstil|invTalent/i.test(pfad)) return 'talent';
+    if (/\.a[12]$|\.attr$|zauberAttr|hintergrund\.attribute/.test(pfad)) return 'attribut';
+    if (/unterklasse$/.test(pfad)) return 'unterklasse';
+    if (/anrufungen$/.test(pfad)) return 'anrufung';
+    if (/metamagie$/.test(pfad)) return 'metamagie';
+    if (/manoever$/.test(pfad)) return 'manoever';
+    if (/sprache/.test(pfad)) return 'sprache';
+    if (/ordnung$/.test(pfad)) return 'ordnung';
+    if (pfad === 'gesinnung') return 'gesinnung';
+    return null;
+  };
+  function kasten(art, wert, offen) {
+    const e = window.Erklaerung.erklaere(art, wert);
+    if (!e) return null;
+    const d = document.createElement('details');
+    d.className = 'erkl';
+    d.open = offen ?? wert === zuletzt;
+    d.innerHTML = `<summary>Erklärung: ${esc(e.titel)}</summary>${e.html}`;
+    return d;
+  }
+  function erklaerungen() {
+    const wurzel = $('#inhalt');
+    const nach = (anker, paare) => paare.map(([a, w]) => kasten(a, w)).filter(Boolean).reverse().forEach(k => anker.after(k));
+    // Aufklappfelder: unter dem Feld bzw. unter der Zeile.
+    const zeilen = new Map();
+    wurzel.querySelectorAll('select[data-bind], select[data-klasse]').forEach(s => {
+      const art = s.dataset.klasse != null ? 'klasse' : artVon(s.dataset.bind);
+      if (!art || !s.value) return;
+      const anker = s.closest('.zeile') || s.closest('.feld') || s;
+      zeilen.set(anker, [...(zeilen.get(anker) || []), [art, s.value]]);
+    });
+    zeilen.forEach((paare, anker) => nach(anker, [...new Map(paare.map(p => [p.join(), p])).values()]));
+    // Mehrfachauswahl: alles Angekreuzte.
+    wurzel.querySelectorAll('.chips').forEach(box => {
+      const an = [...box.querySelectorAll('input[data-list]:checked')];
+      const paare = an.map(i => [artVon(i.dataset.list), i.value]).filter(p => p[0]);
+      const knopf = box.querySelector('button.an[data-act="hg"], button.an[data-act="spezies"]');
+      if (knopf) paare.push([knopf.dataset.act === 'hg' ? 'hintergrund' : 'spezies', knopf.dataset.id]);
+      nach(box, paare);
+    });
+    wurzel.querySelectorAll('.optionen').forEach(box => {
+      nach(box, [...box.querySelectorAll('input[data-list]:checked')].map(i => [artVon(i.dataset.list), i.value]).filter(p => p[0]));
+    });
+    // Startausrüstung: jeder Gegenstand der gewählten Option.
+    const paket = (knopf, items) => knopf && nach(knopf.closest('.optionen'),
+      R.uniq(items.map(x => x[0])).filter(n => !n.startsWith('$')).map(n => ['gegenstand', n]));
+    paket(wurzel.querySelector('[data-act="ausr-klasse"].an'), R.klasse(c.klassen[0].id).ausruestung[c.ausruestung.klasse]?.items || []);
+    if (c.hintergrund.id !== 'eigen') paket(wurzel.querySelector('[data-act="ausr-hg"][data-id="paket"].an'), R.hintergrund(c)?.paket || []);
+    // Im Laden: der zuletzt gekaufte Gegenstand klappt auf.
+    wurzel.querySelectorAll('.eintrag').forEach(e => {
+      const knopf = e.querySelector(`[data-act="kaufen"], [data-act="paket-add"], [data-act="anlegen"]`);
+      if (knopf && knopf.dataset.id === zuletzt) { const d = e.querySelector('details'); if (d) d.open = true; }
+    });
+    // Hintergrund: fest vorgegebene Fertigkeiten und Werkzeug.
+    const hg = R.hintergrund(c), dl = wurzel.querySelector('dl');
+    if (dl && hg) nach(dl, [...hg.skills.map(s => ['fertigkeit', s]), ...(hg.werkzeug && !wurzel.querySelector('[data-bind="hintergrund.werkzeug"]') ? [['gegenstand', hg.werkzeug]] : [])]);
+  }
+
+  // ---------- Rahmen ----------
+  const SCHRITTE = [['klasse', 'Klasse', sKlasse], ['hintergrund', 'Hintergrund', sHintergrund], ['spezies', 'Spezies', sSpezies], ['attribute', 'Attribute', sAttribute],
+    ['wahlen', 'Entscheidungen', sWahlen], ['zauber', 'Zauber', sZauber], ['ausruestung', 'Ausrüstung', sAusruestung], ['details', 'Details', sDetails],
+    ['bogen', 'Charakterbogen', () => window.Bogen.html(c, offen())], ['inhalte', 'Inhalte', sInhalte], ['nachschlagen', 'Nachschlagen', sNachschlagen]];
+
+  function render() {
+    const fokus = document.activeElement?.id, pos = document.activeElement?.selectionStart;
+    const scroll = window.scrollY;
+    const listen = [...document.querySelectorAll('.liste')].map(x => x.scrollTop);
+    const offeneDetails = new Set([...document.querySelectorAll('details:not(.erkl)[open] > summary')].map(x => x.textContent));
+    zauberUmbenennen();
+    const o = offen();
+    $('#charwahl').innerHTML = Object.values(chars).map(x => option(x.id, x.name || 'Unbenannter Charakter', c.id)).join('');
+    $('#nav').innerHTML = SCHRITTE.map(([id, label]) => `<button class="${schritt === id ? 'an' : ''}" data-schritt="${id}">${label}${o[id]?.length ? `<b title="${esc(o[id].join('\n'))}">${o[id].length}</b>` : ''}</button>`).join('');
+    const i = SCHRITTE.findIndex(s => s[0] === schritt);
+    $('#inhalt').innerHTML = (speicherFehler ? '<p class="warnung">Speichern im Browser nicht möglich. Bitte sichere den Charakter über „Exportieren“.</p>' : '') +
+      (o[schritt]?.length ? `<p class="hinweis">Noch offen: ${o[schritt].map(esc).join(' · ')}</p>` : '') + SCHRITTE[i][2]() +
+      (i < 8 ? `<div class="weiter">${i > 0 ? `<button data-schritt="${SCHRITTE[i - 1][0]}">← ${SCHRITTE[i - 1][1]}</button>` : '<span></span>'}<button class="primaer" data-schritt="${SCHRITTE[i + 1][0]}">${SCHRITTE[i + 1][1]} →</button></div>` : '');
+    erklaerungen();
+    if (schritt === 'bogen') window.Bogen.anpassen($('#inhalt'));
+    document.querySelectorAll('details > summary').forEach(s => { if (offeneDetails.has(s.textContent)) s.parentElement.open = true; });
+    document.querySelectorAll('.liste').forEach((x, n) => x.scrollTop = listen[n] || 0);
+    window.scrollTo(0, scroll);
+    if (fokus) {
+      const el = document.getElementById(fokus);
+      if (el) { el.focus({ preventScroll: true }); try { if (pos != null) el.setSelectionRange(pos, pos); } catch { /* nicht für alle Eingabetypen */ } }
+    }
+  }
+  const aendern = () => { speichern(); render(); };
+
+  // Als gehostete Seite (claude.ai) sind Downloads und Drucken nur über die Plattform möglich.
+  let plattform = null;
+  window.claude?.use?.('downloads').then(d => { plattform = d; }, () => {});
+  const gehostet = () => !!window.claude?.use;
+
+  // Eigener Dialog, weil alert/confirm in eingebetteten Seiten gesperrt sind.
+  function frage(text, ja = 'OK', nein = null) {
+    return new Promise(fertig => {
+      const d = document.createElement('dialog');
+      d.innerHTML = `<p>${esc(text)}</p><div class="zeile">${nein ? `<button value="nein">${esc(nein)}</button>` : ''}<button class="primaer" value="ja">${esc(ja)}</button></div>`;
+      d.addEventListener('click', e => { if (e.target.value) d.close(e.target.value); });
+      d.addEventListener('close', () => { d.remove(); fertig(d.returnValue === 'ja'); });
+      document.body.append(d);
+      d.showModal();
+    });
+  }
+
+  async function speichereDatei(name, inhalt, typ) {
+    if (gehostet()) {
+      if (!plattform) return frage('Speichern ist in dieser Ansicht nicht möglich.');
+      try { await plattform.save({ filename: name, data: inhalt }); } catch { /* vom Nutzer abgebrochen */ }
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([inhalt], { type: typ }));
+    a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const dateiName = () => (c.name || 'charakter').replace(/[^\wäöüÄÖÜß-]+/g, '_');
+
+  // Eigenständige HTML-Datei des Bogens, die man im Browser öffnet und druckt.
+  function bogenDatei() {
+    const kopie = $('.bogen').cloneNode(true);
+    const felder = [...$('.bogen').querySelectorAll('input, textarea')];
+    kopie.querySelectorAll('input, textarea').forEach((el, i) => {
+      const original = felder[i];
+      if (el.type === 'checkbox') el.toggleAttribute('checked', original.checked);
+      else if (el.tagName === 'INPUT') el.setAttribute('value', original.value);
+      else {
+        const div = document.createElement('div');
+        div.className = 'text ' + el.className; div.contentEditable = 'true'; div.textContent = original.value;
+        if (el.getAttribute('style')) div.setAttribute('style', el.getAttribute('style'));
+        el.replaceWith(div);
+      }
+    });
+    if (!$('#mit-anhang').checked) kopie.querySelector('.anhang')?.remove();
+    const css = [...document.styleSheets].flatMap(s => [...s.cssRules].map(r => r.cssText)).join('\n');
+    return `<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(c.name || 'Charakterbogen')}</title><style>${css}</style></head>
+<body><main><p class="nichtdrucken"><button class="primaer" onclick="print()">Drucken / als PDF speichern</button></p>${kopie.outerHTML}</main></body></html>`;
+  }
+
+  const AKTIONEN = {
+    'klasse-neu': () => { const frei = DB.klassen.find(k => !c.klassen.some(x => x.id === k.id)); c.klassen.push({ id: frei.id, stufe: 1, unterklasse: '', wahlen: {} }); },
+    'klasse-weg': el => c.klassen.splice(+el.dataset.i, 1),
+    'tp-wuerfeln': () => R.berechne(c).tp.zeilen.slice(1).forEach(z => { if (!c.tp.wuerfe[z.key]) c.tp.wuerfe[z.key] = w(z.tw); }),
+    hg: el => { c.hintergrund.id = el.dataset.id; c.hintergrund.werkzeug = ''; c.hintergrund.talentOption = ''; c.boost.werte = {}; delete c.talentWahl.hg; },
+    spezies: el => { c.spezies = { id: el.dataset.id, option: '', groesse: '', zauberAttr: '', skill: '', skill2: '', werkzeug: '', trick: '', talent: '' }; delete c.talentWahl.spezies; },
+    'sp-option': el => c.spezies.option = el.dataset.id,
+    methode: el => {
+      const m = el.dataset.id;
+      if (m === c.werte.methode) return;
+      c.werte.methode = m; c.werte.zuweisung = {}; c.werte.wurfDetails = [];
+      c.werte.pool = m === 'standard' ? [15, 14, 13, 12, 10, 8] : [];
+    },
+    'attr-wuerfeln': () => {
+      c.werte.wurfDetails = Array.from({ length: 6 }, () => { const d = [w(6), w(6), w(6), w(6)].sort((a, b) => b - a); return { w: d, summe: d[0] + d[1] + d[2] }; });
+      c.werte.pool = c.werte.wurfDetails.map(d => d.summe); c.werte.zuweisung = {};
+    },
+    bonus: el => {
+      const id = el.dataset.id, n = +el.dataset.n, werte = c.boost.werte;
+      for (const k of Object.keys(werte)) if (!R.boostErlaubt(c, k)) delete werte[k];
+      delete werte[id];
+      if (n) {
+        // Platz schaffen: höchstens ein +2 und zusammen höchstens 3 Punkte; gleich große Boni weichen zuerst.
+        if (n === 2) for (const k of Object.keys(werte)) if (werte[k] === 2) delete werte[k];
+        for (const k of Object.keys(werte).sort((x, y) => (werte[x] === n ? 0 : 1) - (werte[y] === n ? 0 : 1))) {
+          if (Object.values(werte).reduce((s, v) => s + v, 0) + n > 3) delete werte[k];
+        }
+        werte[id] = n;
+      }
+      // Eigener Hintergrund: die drei Attribute folgen der Verteilung.
+      if (c.hintergrund.id === 'eigen') c.hintergrund.attribute = R.uniq([...Object.keys(werte), ...c.hintergrund.attribute]).slice(0, 3);
+    },
+    'paket-raus': el => { const k = el.dataset.id; c.entfernt[k] = (c.entfernt[k] || 0) + 1; },
+    'paket-zurueck': el => { const k = el.dataset.id; if (--c.entfernt[k] <= 0) delete c.entfernt[k]; },
+    vorschlag: () => { const s = R.klasse(c.klassen[0].id).standard; C.ATTR.forEach((a, i) => c.werte.zuweisung[a.id] = s[i]); },
+    'ausr-klasse': el => c.ausruestung.klasse = +el.dataset.i,
+    'ausr-hg': el => c.ausruestung.hintergrund = el.dataset.id,
+    kaufen: el => { const g = DB.gegenstandMap.get(el.dataset.id), x = c.kauf.find(p => p.name === g.name); if (x) x.menge++; else c.kauf.push({ name: g.name, menge: 1, geschenkt: g.preis == null || g.magisch }); },
+    'paket-add': el => { const x = c.hintergrund.paket.find(p => p.name === el.dataset.id); if (x) x.menge++; else c.hintergrund.paket.push({ name: el.dataset.id, menge: 1 }); },
+    weg: el => get(c, el.dataset.pfad).splice(+el.dataset.i, 1),
+    w10: () => c.stufenGeld.w10 = w(10),
+    'shop-art': el => { filter.shopTyp = el.dataset.id; },
+    anlegen: el => anlegen(el.dataset.id, !angelegt(R.berechne(c), el.dataset.id)),
+    'alles-an': () => {
+      // Von mehreren Rüstungen kann nur eine getragen werden: die automatisch beste bleibt gewählt.
+      R.berechne(c).inv.items.forEach(i => { const g = DB.gegenstandMap.get(i.name); if (!g?.ruestung && !NICHT_ANLEGBAR.includes(g?.typ)) anlegen(i.name, true); });
+      c.angelegt.ruestung = ''; c.angelegt.schild = true;
+    },
+    'alles-ab': () => { c.angelegt = { ruestung: 'keine', schild: false, getragen: [] }; },
+    'eigen-item': () => {
+      const n = $('#eigenes-item').value.trim();
+      if (n) c.kauf.push({ name: n, menge: 1, geschenkt: true });
+    },
+    'paket-weg': el => { pakete.splice(+el.dataset.i, 1); sicherePakete(); baueDB(pakete); c = chars[c.id] = normalisiere(c); },
+    'bogen-reset': async () => { if (await frage('Alle manuellen Änderungen am Charakterbogen verwerfen?', 'Verwerfen', 'Abbrechen')) { c.bogen = {}; aendern(); } },
+    drucken: () => gehostet() ? speichereDatei(dateiName() + '_bogen.html', bogenDatei(), 'text/html') : window.print()
+  };
+
+  document.addEventListener('click', e => {
+    const nav = e.target.closest('[data-schritt]');
+    if (nav) { schritt = nav.dataset.schritt; filter.zauber = ''; render(); window.scrollTo(0, 0); return; }
+    const el = e.target.closest('[data-act]');
+    if (el && AKTIONEN[el.dataset.act]) { if (el.dataset.id) zuletzt = el.dataset.id; AKTIONEN[el.dataset.act](el); aendern(); }
+  });
+
+  document.addEventListener('change', e => {
+    const el = e.target, d = el.dataset;
+    if (el.id === 'charwahl') { c = chars[el.value] = normalisiere(chars[el.value]); aendern(); return; }
+    if (d.datei) { dateiLesen(el); return; }
+    if (d.filter) { if ((filter[d.filter] || '') !== el.value) { filter[d.filter] = el.value; render(); } return; }
+    if (d.klasse != null || d.bind || (d.list && el.checked)) zuletzt = el.value;
+    if (d.klasse != null) { c.klassen[+d.klasse] = { id: el.value, stufe: c.klassen[+d.klasse].stufe, unterklasse: '', wahlen: {} }; if (+d.klasse === 0) c.ausruestung.klasse = 0; }
+    else if (d.list) {
+      const arr = get(c, d.list) || [];
+      set(c, d.list, el.checked ? [...arr, el.value] : arr.filter(x => x !== el.value));
+    } else if (d.bind) {
+      let v = el.value;
+      if (v !== '' && d.max) v = Math.min(+d.max, Math.max(1, Math.round(+v)));
+      else if (v !== '' && d.num != null) v = +v;
+      set(c, d.bind, v);
+    } else if (d.menge) set(c, d.menge + '.menge', Math.max(1, Math.round(+el.value) || 1));
+    else if (d.geschenkt != null) c.kauf[+d.geschenkt].geschenkt = el.checked;
+    else if (d.hoch != null) c.stufenGeld.aktiv = el.checked;
+    else if (d.frei != null) c.boost.frei = el.checked;
+    else return;
+    // Zwischen change und neu zeichnen kurz warten, damit Tab/Klick das nächste Feld erreicht.
+    speichern(); setTimeout(render, 0);
+  });
+
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (el.dataset.filter && el.type === 'search') { filter[el.dataset.filter] = el.value; render(); }
+    else if (el.dataset.bogen) { c.bogen[el.dataset.bogen] = el.type === 'checkbox' ? el.checked : el.value ?? el.innerText; speichern(); }
+  });
+
+  function dateiLesen(el) {
+    const f = el.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const d = JSON.parse(r.result);
+        if (el.dataset.datei === 'paket') {
+          if (typeof d.name !== 'string') throw new Error('Dem Paket fehlt „name“.');
+          if (d.bogenbilder && !d.bogenbilder.every(x => /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(x))) throw new Error('Ungültige Bogenbilder.');
+          const rest = pakete.filter(p => p.name !== d.name);
+          baueDB([...rest, d]); // wirft bei kaputtem Aufbau, bevor gespeichert wird
+          pakete.splice(0, pakete.length, ...rest, d); sicherePakete();
+        } else {
+          if (!Array.isArray(d.klassen)) throw new Error('Keine Charakterdatei.');
+          c = normalisiere(d);
+          if (!/^[\w-]+$/.test(c.id)) c.id = neu().id;
+          chars[c.id] = c;
+        }
+        aendern();
+      } catch (err) { baueDB(pakete); frage('Import fehlgeschlagen: ' + err.message); }
+      el.value = '';
+    };
+    r.readAsText(f);
+  }
+
+  $('#neu').onclick = () => { c = neu(); chars[c.id] = c; schritt = 'klasse'; aendern(); };
+  $('#kopie').onclick = () => { c = Object.assign(JSON.parse(JSON.stringify(c)), { id: neu().id, name: (c.name || 'Charakter') + ' (Kopie)' }); chars[c.id] = c; aendern(); };
+  $('#loeschen').onclick = async () => {
+    if (!await frage(`„${c.name || 'Unbenannter Charakter'}“ wirklich löschen?`, 'Löschen', 'Abbrechen')) return;
+    delete chars[c.id];
+    c = Object.values(chars)[0] || neu(); c = chars[c.id] = normalisiere(c); aendern();
+  };
+  $('#export').onclick = () => speichereDatei(dateiName() + '.json', JSON.stringify(c, null, 2), 'application/json');
+
+  render();
+})();
