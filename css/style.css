@@ -176,7 +176,9 @@ table.rtab th { font-size: inherit; text-transform: none; }
 /* Der Originalbogen füllt das Blatt ohne Rand (A4 oder Letter); die übrigen Seiten behalten ihren Rand. */
 @media print {
   @page bogenblatt { margin: 0; }
-  .bogen > .blatt.original, .bogen > .blatt.original:first-child { page: bogenblatt; width: 100%; height: 100vh; aspect-ratio: auto; margin: 0; overflow: hidden; }
+  /* Manche Telefone messen 100vh am Bildschirm statt am Blatt. Darum zusätzlich an der Blattbreite begrenzen (A4). */
+  .bogen { container-type: inline-size; }
+  .bogen > .blatt.original, .bogen > .blatt.original:first-child { page: bogenblatt; width: 100%; height: min(100vh, 140.8cqw); aspect-ratio: auto; margin: 0; overflow: hidden; break-inside: avoid; }
 }
 @media print { body:has(#mit-zauber:not(:checked)) .bogen > .blatt:has(+ .zauberseite) { break-after: auto; page-break-after: auto; } }
 /* Häkchen und Beschriftung bleiben beim Umbrechen zusammen. */
