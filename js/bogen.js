@@ -99,7 +99,6 @@
         e('stufe', b.stufe, 414, 46, 52, 27, 'mitte gross') + e('ep', c.ep, 414, 90, 52, 18, 'mitte') +
         e('rk', b.aus.rk, 512, 55, 56, 40, 'mitte riesig') + k('schild', false, 540, 121, 'Schild ausgerüstet') +
         (b.aus.hatSchild ? `<div class="of winzig" style="${ort(550, 115, 28, 13)}">+2</div>` : '') +
-        (b.aus.ruestung?.ruestung.nachteil ? `<div class="of winzig nachteil" style="${ort(75, 694, 60, 12)}">Nachteil</div>` : '') +
         e('tpakt', '', 602, 62, 80, 50, 'mitte riesig') + e('tptemp', '', 696, 52, 68, 26, 'mitte') + e('tpmax', b.tp.tp, 696, 92, 68, 25, 'mitte mittel') +
         e('twverbraucht', '', 781, 52, 64, 26, 'mitte') + e('tw', tw, 779, 92, 68, 25, 'mitte') +
         [0, 1, 2].map(i => k('te' + (i + 1), false, 866 + i * 15.5, 71) + k('tf' + (i + 1), false, 866 + i * 15.5, 105)).join('') +
