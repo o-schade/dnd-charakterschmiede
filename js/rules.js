@@ -446,7 +446,8 @@
     // Getragen wird die beste Rüstung, mit der man geübt ist.
     let ruestung = koerper.filter(g => ueb.ruestung.includes(g.ruestung.kat)).sort((a, b) => rkVon(b) - rkVon(a))[0] || null;
     const hatSchild = ruestungen.some(g => g.ruestung.kat === 'schild');
-    const schild = hatSchild && ueb.ruestung.includes('schild');
+    // Der Schild zählt erst, wenn er auf dem Bogen als ausgerüstet angehakt ist.
+    const schild = hatSchild && ueb.ruestung.includes('schild') && !!c.bogen.schild;
     const stil = talentListe(c).map(t => t.name);
     const hat = (id, st = 1) => c.klassen.some(k => k.id === id && k.stufe >= st);
 
@@ -604,7 +605,17 @@
     return m ? m[1].replace(/ und (?=[^,]+$)/, ', ').replace(/(^|, )(zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn) /g, (_, a, z) => `${a}${ZAHLWORT[z]} `) : '';
   }
 
-  window.R = { paketInhalt, BUENDEL, bezeichnung,
+  // Einschränkungen, die eine Rüstung oder ein Schild mit sich bringt, für den Vermerk am Gegenstand.
+  function ruestungsHinweis(c, name) {
+    const r = DB.gegenstandMap.get(name)?.ruestung;
+    if (!r) return '';
+    const geuebt = ruestungsuebungen(c).ruestung.includes(r.kat);
+    if (r.kat === 'schild') return geuebt ? '+2 RK nur, wenn ausgerüstet' : 'keine Übung: kein RK-Bonus';
+    return [r.nachteil && 'angelegt Nachteil bei Heimlichkeit', r.staerke && `unter STÄ ${r.staerke} −3 m Bewegung`,
+      !geuebt && 'keine Übung: Nachteil bei STÄ/GES-Würfen, kein Zaubern'].filter(Boolean).join('; ');
+  }
+
+  window.R = { ruestungsHinweis, paketInhalt, BUENDEL, bezeichnung,
     DB, buildDB, herkunftstalente, talentOptionen, kanon, klasse, spezies, hintergrund, gesamtstufe, uebungsbonus, mod, vz, uniq, ASI_STUFEN, stilPlaetze, talentListe,
     attribute, boostErlaubt, fertigkeitsquellen, geuebteFertigkeiten, expertisePlaetze, werkzeuge, ruestungsuebungen, sprachen, inventar, geld, preis,
     startStufenGeld, trefferpunkte, zauberInfo, zauberliste, immerVorbereitet, plaetze, alleZauber, maxGrad, alleListen, merkmale, berechne,

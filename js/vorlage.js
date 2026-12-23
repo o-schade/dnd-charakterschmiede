@@ -50,7 +50,7 @@
 
     s += kasten(24, 880, 152, 92) + titel(100, 898, 'Heldische') + titel(100, 911, 'Inspiration') + raute(91, 941, 13);
     s += kasten(20, 982, 320, 228) + titel(180, 999, 'Vertrautheit und Übung');
-    s += text(24, 1020, 'Rüstung') + [['Leicht', 97], ['Mittel', 147], ['Schwer', 236], ['Schild', 298]].map(([n, x]) => raute(x, 1033, 6) + text(x + 9, 1037, n)).join('');
+    s += text(24, 1020, 'Rüstung') + [['Leicht', 99], ['Mittel', 149], ['Schwer', 232], ['Schild', 288]].map(([n, x]) => raute(x, 1033, 6) + text(x + 9, 1037, n)).join('');
     s += linie(24, 1046, 312) + text(24, 1060, 'Waffen') + linie(24, 1140, 312) + text(24, 1153, 'Werkzeug');
 
     s += kasten(352, 256, 594, 246) + titel(649, 274, 'Waffen und Schadenszaubertricks');

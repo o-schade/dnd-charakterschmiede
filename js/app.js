@@ -662,10 +662,10 @@
       <div class="zeile">${feld('Name (z. B. Perle)', '<input type="text" id="eigenes-item">')}${feld('Wert in GM', '<input type="number" min="0" step="0.01" inputmode="decimal" id="eigener-wert">', 'schmal')}<button data-act="eigen-item">Hinzufügen</button></div>`);
     const zeilen = R.uniq(b.inv.items.map(i => i.name)).map(n => {
       const g = DB.gegenstandMap.get(n), menge = b.inv.items.filter(i => i.name === n).reduce((x, i) => x + i.menge, 0);
-      const inhalt = R.paketInhalt(n);
-      return `<div class="eintrag"><span>${g ? (R.BUENDEL[n] ? itemText(g, R.bezeichnung(n, menge)) : (menge > 1 ? menge + ' × ' : '') + itemText(g)) : esc(R.bezeichnung(n, menge))}${inhalt ? `<small class="inhalt">Enthält: ${esc(inhalt)}</small>` : ''}</span></div>`;
+      const inhalt = R.paketInhalt(n), hinweis = R.ruestungsHinweis(c, n);
+      return `<div class="eintrag"><span>${g ? (R.BUENDEL[n] ? itemText(g, R.bezeichnung(n, menge)) : (menge > 1 ? menge + ' × ' : '') + itemText(g)) : esc(R.bezeichnung(n, menge))}${hinweis ? `<small class="inhalt">${esc(hinweis)}</small>` : ''}${inhalt ? `<small class="inhalt">Enthält: ${esc(inhalt)}</small>` : ''}</span></div>`;
     }).join('');
-    out += karte('Inventar', `<p class="klein">Die RK rechnet automatisch mit der besten Rüstung, mit der du geübt bist, und mit deinem Schild.</p>
+    out += karte('Inventar', `<p class="klein">Die RK rechnet automatisch mit der besten Rüstung, mit der du geübt bist. Ein Schild zählt erst, wenn du ihn im Charakterbogen mit dem Häkchen unter der RK ausrüstest.</p>
       <div class="zeile"><strong>RK ${b.aus.rk}</strong></div>
       ${b.aus.warnungen.map(w => `<p class="warnung">${esc(w)}</p>`).join('')}${zeilen}`);
     return out;
@@ -954,7 +954,8 @@
   document.addEventListener('input', e => {
     const el = e.target;
     if (el.dataset.filter && el.type === 'search') { filter[el.dataset.filter] = el.value; render(); }
-    else if (el.dataset.bogen) { c.bogen[el.dataset.bogen] = el.type === 'checkbox' ? el.checked : el.value ?? el.innerText; speichern(); }
+    else if (el.dataset.bogen) { c.bogen[el.dataset.bogen] = el.type === 'checkbox' ? el.checked : el.value ?? el.innerText; speichern();
+      if (el.dataset.bogen === 'schild') setTimeout(render, 0); } // ändert die RK
   });
 
   function dateiLesen(el) {

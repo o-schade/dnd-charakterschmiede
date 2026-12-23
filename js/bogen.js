@@ -40,7 +40,7 @@
       : { nk: `mun-n${i}`, name: '', zk: `mun-z${i}`, zahl: '' });
     const schritt = (d, titel) => `<button type="button" class="munknopf nichtdrucken" data-mun="${d}" aria-label="${titel}">${d < 0 ? '−' : '+'}</button>`;
     const imFeld = new Set(munition.filter(Boolean).map(m => m[0]));
-    const inventar = b.inv.items.filter(i => !imFeld.has(i.name)).map(i => `${R.bezeichnung(i.name, i.menge)}${i.notiz ? ` (${i.notiz})` : ''}${R.paketInhalt(i.name) ? `: ${R.paketInhalt(i.name)}` : ''}`).join('\n');
+    const inventar = b.inv.items.filter(i => !imFeld.has(i.name)).map(i => `${R.bezeichnung(i.name, i.menge)}${i.notiz ? ` (${i.notiz})` : ''}${R.ruestungsHinweis(c, i.name) ? ` (${R.ruestungsHinweis(c, i.name)})` : ''}${R.paketInhalt(i.name) ? `: ${R.paketInhalt(i.name)}` : ''}`).join('\n');
     const km = Math.max(0, b.inv.muenzen);
     const ruestUeb = { leicht: 'Leichte', mittel: 'Mittelschwere', schwer: 'Schwere', schild: 'Schilde' };
     const waffUeb = { einfach: 'Einfache Waffen', kriegs: 'Kriegswaffen', kriegsFinesseLeicht: 'Kriegswaffen (Finesse/Leicht)', kriegsLeicht: 'Kriegswaffen (Leicht)', kriegsFern: 'Fernkampf-Kriegswaffen' };
@@ -97,14 +97,16 @@
         e('name', c.name, 40, 22, 352, 26, 'gross') + e('hintergrund', hg?.name || '', 40, 64, 190, 17) + e('klasse', klassen, 237, 64, 160, 17) +
         e('spezies', sp ? sp.name + (sopt ? ` (${sopt.name})` : '') : '', 40, 99, 190, 17) + e('unterklasse', unter, 237, 99, 160, 17) +
         e('stufe', b.stufe, 414, 46, 52, 27, 'mitte gross') + e('ep', c.ep, 414, 90, 52, 18, 'mitte') +
-        e('rk', b.aus.rk, 512, 55, 56, 40, 'mitte riesig') + k('schild', b.aus.schild, 540, 121) +
+        e('rk', b.aus.rk, 512, 55, 56, 40, 'mitte riesig') + k('schild', false, 540, 121, 'Schild ausgerüstet') +
+        (b.aus.hatSchild ? `<div class="of winzig" style="${ort(550, 115, 28, 13)}">+2</div>` : '') +
+        (b.aus.ruestung?.ruestung.nachteil ? `<div class="of winzig nachteil" style="${ort(75, 694, 60, 12)}">Nachteil</div>` : '') +
         e('tpakt', '', 602, 62, 80, 50, 'mitte riesig') + e('tptemp', '', 696, 52, 68, 26, 'mitte') + e('tpmax', b.tp.tp, 696, 92, 68, 25, 'mitte mittel') +
         e('twverbraucht', '', 781, 52, 64, 26, 'mitte') + e('tw', tw, 779, 92, 68, 25, 'mitte') +
         [0, 1, 2].map(i => k('te' + (i + 1), false, 866 + i * 15.5, 71) + k('tf' + (i + 1), false, 866 + i * 15.5, 105)).join('') +
         e('pb', R.vz(b.pb), 58, 222, 66, 44, 'mitte riesig') + e('init', R.vz(b.init), 385, 206, 66, 34, 'mitte riesig') +
         e('tempo', zahl(b.aus.tempo) + ' m', 535, 206, 66, 34, 'mitte gross') + e('groesse', c.spezies.groesse || sp?.groessen[0] || '', 672, 208, 92, 30, 'mitte') +
         e('passiv', b.passiv, 835, 206, 66, 34, 'mitte riesig') + attrFelder + k('insp', false, 91, 941) +
-        [['leicht', 97], ['mittel', 147], ['schwer', 236], ['schild', 298]].map(([art, x]) => k('rv-' + art, ueb.ruestung.includes(art), x, 1033, 'Vertrautheit ' + art)).join('') +
+        [['leicht', 99], ['mittel', 149], ['schwer', 232], ['schild', 288]].map(([art, x]) => k('rv-' + art, ueb.ruestung.includes(art), x, 1033, 'Vertrautheit ' + art)).join('') +
         t('uebwaffen', ueb.waffen.map(x => waffUeb[x]).join(', '), 24, 1063, 308, 74) + t('uebwerkzeug', b.werkzeuge.join(', '), 24, 1157, 308, 38) +
         angriffFelder +
         t('merkmale', merkZeilen.slice(0, mitte).join('\n'), 362, 558, 280, 322) + t('merkmale2', merkZeilen.slice(mitte).join('\n'), 653, 558, 280, 322) +
