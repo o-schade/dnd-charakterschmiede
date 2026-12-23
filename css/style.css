@@ -124,7 +124,8 @@ details.erkl summary { cursor: pointer; font-weight: 600; }
   .kasten table td:nth-child(4) { font-size: 7.5px; }
   .battr, .kasten, article, tr { break-inside: avoid; }
   .anhang .kasten, article { break-inside: auto; }
-  body:has(#mit-anhang:not(:checked)) .anhang:not(.zauberseite) { display: none; }
+  body:has(#mit-anhang:not(:checked)) .anhang:not(.zauberseite):not(.tabellenseite) { display: none; }
+  body:has(#mit-tabelle:not(:checked)) .tabellenseite { display: none; }
   body:has(#mit-zauber:not(:checked)) .zauberseite { display: none; }
   body:has(#mit-anhang:not(:checked)) .blatt:has(+ .anhang) { break-after: auto; }
   input.geaendert, textarea.geaendert { background: transparent !important; }
@@ -195,3 +196,15 @@ table.rtab th { font-size: inherit; text-transform: none; }
 .munreihe .munknopf { flex: none; width: 2rem; padding: 2px 0; }
 @media print { .munknopf { display: none; } }
 .eintrag small.inhalt { display: block; margin: .15rem 0 0; }
+
+/* Würfeltabelle: soll auf ein Blatt passen. */
+.wtab { width: 100%; border-collapse: collapse; font-size: 11px; line-height: 1.25; }
+.wtab th, .wtab td { border: 1px solid #999; padding: 1px 5px; text-align: left; vertical-align: top; }
+.wtab td:first-child { white-space: nowrap; font-weight: 700; }
+.tabellenseite p { font-size: 11px; margin: .3rem 0; }
+@media screen { .blatt.tabellenseite { margin-top: 3rem; } }
+@media print {
+  .bogen > .blatt.tabellenseite { break-before: page; page-break-before: always; }
+  .wtab { font-size: 10pt; }
+  .wtab tr { break-inside: avoid; }
+}
