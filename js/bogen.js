@@ -7,23 +7,10 @@
   function html(c, offen) {
     const b = R.berechne(c), sp = R.spezies(c), hg = R.hintergrund(c);
     const wert = (key, standard) => c.bogen[key] ?? standard;
-    const f = (key, standard, label, klasse = '') => `<label class="bf ${klasse}"><input data-bogen="${key}" value="${esc(wert(key, standard))}"${c.bogen[key] != null ? ' class="geaendert"' : ''}><span>${label}</span></label>`;
-    const t = (key, standard, label, zeilen = 4) => `<div class="kasten"><h4>${label}</h4><textarea data-bogen="${key}" rows="${zeilen}"${c.bogen[key] != null ? ' class="geaendert"' : ''}>${esc(wert(key, standard))}</textarea></div>`;
-    const punkt = (key, an) => `<input type="checkbox" data-bogen="${key}"${wert(key, an) ? ' checked' : ''}>`;
     const klassen = c.klassen.map(k => `${R.klasse(k.id).name} ${k.stufe}`).join(' / ');
     const unter = c.klassen.filter(k => k.stufe >= 3).map(k => k.unterklasse).filter(Boolean).join(' / ');
     const sopt = sp?.optionen?.find(o => o.name === c.spezies.option);
     const tw = R.uniq(c.klassen.map(k => R.klasse(k.id).tw)).map(w => `${c.klassen.filter(k => R.klasse(k.id).tw === w).reduce((s, k) => s + Number(k.stufe), 0)}W${w}`).join(' + ');
-
-    const attribute = C.ATTR.map(a => `<div class="battr">
-      <h4>${a.name}</h4>
-      <div class="bkopf">${f('mod-' + a.id, R.vz(R.mod(b.att[a.id])), 'Mod.', 'gross')}${f('att-' + a.id, b.att[a.id], 'Wert')}</div>
-      <div class="bzeile">${punkt('rp-' + a.id, b.rettung[a.id].geuebt)}<input data-bogen="rw-${a.id}" value="${esc(wert('rw-' + a.id, R.vz(b.rettung[a.id].wert)))}"><span>Rettungswurf</span></div>
-      ${b.fertigkeiten.filter(x => x.attr === a.id).map(x => `<div class="bzeile">${punkt('fp-' + x.name, x.geuebt)}<input data-bogen="fw-${x.name}" value="${esc(wert('fw-' + x.name, R.vz(x.wert)))}"><span>${x.name}${x.expertise ? ' <em>(Expertise)</em>' : ''}</span></div>`).join('')}
-    </div>`).join('');
-
-    const angriffe = b.angriffe.map((a, i) => `<tr>${[['n', a.name], ['a', a.angriff], ['s', a.schaden], ['x', a.notiz]].map(([k, v]) => `<td><input data-bogen="atk${i}${k}" value="${esc(wert(`atk${i}${k}`, v))}"></td>`).join('')}</tr>`).join('') +
-      [0, 1, 2].map(i => `<tr>${['n', 'a', 's', 'x'].map(k => `<td><input data-bogen="atkx${i}${k}" value="${esc(wert(`atkx${i}${k}`, ''))}"></td>`).join('')}</tr>`).join('');
 
     const ressourcen = c.klassen.flatMap(k => Object.entries(R.klasse(k.id).werte).filter(([, v]) => v[k.stufe - 1]).map(([n, v]) => `${n}: ${v[k.stufe - 1]}`)).join('\n');
     const merkmale = R.merkmale(c).filter(m => m.name !== 'Attributswerterhöhung' && !m.name.endsWith('-Unterklasse'));
@@ -59,21 +46,10 @@
     const waffUeb = { einfach: 'Einfache Waffen', kriegs: 'Kriegswaffen', kriegsFinesseLeicht: 'Kriegswaffen (Finesse/Leicht)', kriegsLeicht: 'Kriegswaffen (Leicht)', kriegsFern: 'Fernkampf-Kriegswaffen' };
 
     const zauber = b.zauber.map(z => Object.assign({ d: DB.zauberMap.get(z.name) }, z)).sort((x, y) => (x.d?.stufe ?? 0) - (y.d?.stufe ?? 0) || x.name.localeCompare(y.name, 'de'));
-    const zauberSeite = !zauber.length && !b.zauberwerte.length ? '' : `<div class="blatt">
-      <h2>Zauber <small>${esc(c.name)}</small></h2>
-      ${b.zauberwerte.map((z, i) => `<div class="breihe">${f(`zk${i}`, z.klasse, 'Klasse')}${f(`za${i}`, C.ATTR.find(a => a.id === z.attr).name, 'Zauberattribut')}${f(`zm${i}`, R.vz(z.mod), 'Modifikator')}${f(`zs${i}`, z.sg, 'Rettungswurf-SG')}${f(`zg${i}`, R.vz(z.angriff), 'Angriffsbonus')}</div>`).join('')}
-      <div class="plaetze">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(g => {
-        const n = (b.plaetze.normal[g - 1] || 0), p = b.plaetze.pakt?.grad === g ? b.plaetze.pakt.anzahl : 0;
-        return `<div><strong>${g}. Grad</strong><span>${'○'.repeat(n) || (p ? '' : '–')}</span>${p ? `<span title="Paktmagie">${'◇'.repeat(p)}</span>` : ''}</div>`;
-      }).join('')}</div>
-      ${b.plaetze.pakt ? '<p class="klein">○ Zauberplatz · ◇ Paktmagie-Platz (kurze Rast)</p>' : ''}
-      <table class="ztab"><thead><tr><th>Grad</th><th>Zauber</th><th>Zeit</th><th>Reichweite</th><th>K/R/M</th><th>Notiz</th></tr></thead><tbody>
-      ${zauber.map((z, i) => `<tr${i && (z.d?.stufe ?? 0) !== (zauber[i - 1].d?.stufe ?? 0) ? ' class="neuer-grad"' : ''}><td>${z.d?.stufe || 'ZT'}</td><td>${esc(z.name)}</td><td>${esc(z.d?.zeit)}</td><td>${esc(z.d?.reichweite)}</td><td>${[z.d?.konz && 'K', z.d?.ritual && 'R', /\bM\b/.test(z.d?.komponenten) && 'M'].filter(Boolean).join(' ')}</td><td><input data-bogen="zn-${esc(z.name)}" value="${esc(wert('zn-' + z.name, z.immer ? `stets (${z.quelle})` : z.quelle))}"></td></tr>`).join('')}
-      </tbody></table></div>`;
-
-
-    // ---------- Aussehen wie der originale Bogen ----------
-    // Liegen die Seitenbilder des Bogens vor, werden die Felder passgenau darübergelegt.
+    // ---------- Der Bogen ----------
+    // Die Felder liegen passgenau über den Seitenbildern: dem Originalbogen aus der Buchdatei
+    // oder sonst der eigenen Vorlage aus vorlage.js.
+    const bilder = window.BOGENBILDER || window.BOGENVORLAGE;
     // Alle Maße beziehen sich auf eine 960 × 1232 große Seite.
     const original = () => {
       const ort = (x, y, w, h) => `left:${(x / 9.6).toFixed(2)}%;top:${(y / 12.32).toFixed(2)}%;width:${(w / 9.6).toFixed(2)}%;height:${(h / 12.32).toFixed(2)}%`;
@@ -81,7 +57,7 @@
       const e = (key, standard, x, y, w, h, klasse = '', titel = key) => `<input class="of ${klasse}${geaendert(key)}" style="${ort(x, y, w, h)}" data-bogen="${esc(key)}" value="${esc(wert(key, standard))}" aria-label="${esc(titel)}">`;
       const t = (key, standard, x, y, w, h, klasse = '') => `<textarea class="of passend ${klasse}${geaendert(key)}" style="${ort(x, y, w, h)}" data-bogen="${esc(key)}" aria-label="${esc(key)}">${esc(wert(key, standard))}</textarea>`;
       const k = (key, an, x, y, titel = key) => `<input type="checkbox" class="ok" style="left:${(x / 9.6).toFixed(2)}%;top:${(y / 12.32).toFixed(2)}%" data-bogen="${esc(key)}" aria-label="${esc(titel)}"${wert(key, an) ? ' checked' : ''}>`;
-      const seite = (nr, inhalt) => `<div class="blatt original"><img src="${window.BOGENBILDER[nr]}" alt="">${inhalt}</div>`;
+      const seite = (nr, inhalt) => `<div class="blatt original"><img src="${bilder[nr]}" alt="">${inhalt}</div>`;
 
       // Attribute: [Mitte x, Mitte y des Kreises, Zeile Rettungswurf, Zeilen der Fertigkeiten]
       const orte = {
@@ -193,45 +169,7 @@
         ${alleOffen.length ? `<p class="hinweis">Noch offen: ${alleOffen.map(esc).join(' · ')}</p>` : ''}
       </div>
     <div class="bogen">
-    ${window.BOGENBILDER ? original() : `<div class="blatt">
-      <header class="bogenkopf">
-        ${f('name', c.name, 'Charaktername', 'titel')}
-        <div class="breihe">${f('klasse', klassen, 'Klasse & Stufe')}${f('unterklasse', unter, 'Unterklasse')}${f('hintergrund', hg?.name || '', 'Hintergrund')}${f('spieler', c.spieler, 'Spieler')}</div>
-        <div class="breihe">${f('spezies', sp ? sp.name + (sopt ? ` (${sopt.name})` : '') : '', 'Spezies')}${f('gesinnung', c.gesinnung, 'Gesinnung')}${f('ep', c.ep, 'Erfahrungspunkte')}${f('stufe', b.stufe, 'Stufe')}</div>
-      </header>
-      <div class="breihe kampf">${f('rk', b.aus.rk, 'Rüstungsklasse', 'gross')}${f('init', R.vz(b.init), 'Initiative', 'gross')}${f('tempo', zahl(b.aus.tempo) + ' m', 'Bewegungsrate', 'gross')}${f('pb', R.vz(b.pb), 'Übungsbonus', 'gross')}${f('passiv', b.passiv, 'Passive Wahrnehmung', 'gross')}${f('groesse', c.spezies.groesse || sp?.groessen[0] || '', 'Größe')}</div>
-      <div class="breihe">${f('tpmax', b.tp.tp, 'TP-Maximum', 'gross')}${f('tpakt', '', 'Aktuelle TP', 'gross')}${f('tptemp', '', 'Temporäre TP', 'gross')}${f('tw', tw, 'Trefferpunktewürfel')}${f('twverbraucht', '', 'Verbraucht')}
-        <div class="bf tod"><div>Erfolge ${[1, 2, 3].map(i => punkt('te' + i, false)).join('')}</div><div>Fehlschläge ${[1, 2, 3].map(i => punkt('tf' + i, false)).join('')}</div><span>Todesrettungswürfe</span></div></div>
-      <div class="spalten">
-        <div class="links">${attribute}<div class="bzeile">${punkt('insp', false)}<span>Heldische Inspiration</span></div></div>
-        <div class="rechts">
-          <div class="kasten"><h4>Angriffe & Zaubertricks</h4><table><thead><tr><th>Name</th><th>Bonus</th><th>Schaden & Art</th><th>Notizen</th></tr></thead><tbody>${angriffe}</tbody></table></div>
-          ${ressourcen || c.bogen.ressourcen != null ? t('ressourcen', ressourcen, 'Klassenressourcen', Math.max(2, ressourcen.split('\n').length)) : ''}
-          ${t('merkmale', merkmale.map(m => `${m.name} (${m.quelle})`).join('\n') + (wahlen ? '\n\n' + wahlen : ''), 'Klassenmerkmale', Math.min(26, Math.max(6, merkmale.length + 4)))}
-          ${t('talente', talente, 'Talente', Math.max(2, b.talente.length))}
-        </div>
-      </div>
-    </div>
-    <div class="blatt">
-      <h2>Herkunft & Ausrüstung <small>${esc(c.name)}</small></h2>
-      ${t('spmerkmale', spMerkmale, 'Speziesmerkmale', 9)}
-      <div class="zwei">
-        ${t('uebungen', `Rüstung: ${b.uebungen.ruestung.map(x => ruestUeb[x]).join(', ') || 'keine'}\nWaffen: ${b.uebungen.waffen.map(x => waffUeb[x]).join(', ')}\nWerkzeuge: ${b.werkzeuge.join(', ') || 'keine'}`, 'Übung & Vertrautheit', 6)}
-        ${t('sprachen', b.sprachen.join('\n'), 'Sprachen', 6)}
-      </div>
-      <div class="zwei">
-        ${t('inventar', inventar, 'Ausrüstung', Math.max(12, b.inv.items.length + 2))}
-        <div>
-          <div class="kasten"><h4>Munition</h4>${munZeilen.map(m => `<div class="munreihe"><input data-bogen="${esc(m.nk)}" aria-label="Munition: Art" value="${esc(wert(m.nk, m.name))}">${schritt(-1, 'Eins weniger')}<input class="munzahl" inputmode="numeric" data-bogen="${esc(m.zk)}" aria-label="Munition: Anzahl" value="${esc(wert(m.zk, m.zahl))}">${schritt(1, 'Eins mehr')}</div>`).join('')}</div>
-          <div class="kasten"><h4>Münzen</h4><div class="breihe">${f('km', km % 10, 'KM')}${f('sm', Math.floor(km % 100 / 10), 'SM')}${f('em', 0, 'EM')}${f('gm', Math.floor(km / 100), 'GM')}${f('pm', 0, 'PM')}</div></div>
-          ${t('attune', '', 'Eingestimmte magische Gegenstände (max. 3)', 3)}
-          ${t('aussehen', [c.alter && 'Alter: ' + c.alter, c.groesseText && 'Größe: ' + c.groesseText, c.gewicht && 'Gewicht: ' + c.gewicht, c.aussehen].filter(Boolean).join('\n'), 'Aussehen', 5)}
-        </div>
-      </div>
-      ${t('geschichte', c.geschichte, 'Persönlichkeit & Hintergrundgeschichte', 8)}
-      ${t('notizen', '', 'Notizen', 4)}
-    </div>
-    ${zauberSeite}`}
+    ${original()}
     <div class="blatt anhang">
       <h2>Anhang: Regeltexte <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
