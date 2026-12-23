@@ -161,6 +161,7 @@
     return `<div class="werkzeug nichtdrucken">
         <button class="primaer" data-act="drucken">${window.claude?.use ? 'Druckdatei speichern' : 'Drucken / als PDF speichern'}</button>
         ${window.claude?.use ? '<p class="klein">Öffne die gespeicherte Datei in deinem Browser und drucke sie dort.</p>' : ''}
+        <button class="nur-mobil" data-act="bogen-zoom">${document.body.classList.contains('bogen-gross') ? 'Ganze Seite zeigen' : 'Vergrößern zum Ausfüllen'}</button>
         <button data-act="bogen-reset">Manuelle Änderungen zurücksetzen</button>
         <label><input type="checkbox" id="mit-anhang"${druck['mit-anhang'] ? ' checked' : ''}> Anhang mit Regeltexten drucken</label>
         ${zauber.some(z => z.d) ? `<label><input type="checkbox" id="mit-zauber"${druck['mit-zauber'] ? ' checked' : ''}> Zauberbeschreibungen drucken</label>` : ''}
