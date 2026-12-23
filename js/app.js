@@ -241,9 +241,6 @@
   // ---------- Zufälliger Charakter ----------
   const zufall = { stufe: null, klasse: '', spezies: '' };
   const eins = l => l[Math.floor(Math.random() * l.length)];
-  const VORNAMEN = ['Alrik', 'Brida', 'Corin', 'Dara', 'Elvan', 'Fenja', 'Garrik', 'Hedda', 'Ilvar', 'Jora', 'Kaelen', 'Liska', 'Merrit', 'Nyra', 'Orin', 'Perrin', 'Quilla', 'Roderik', 'Sariel', 'Tavi', 'Ulric', 'Vanja', 'Wendel', 'Yara', 'Zoran'];
-  const NACHNAMEN = ['Aschenfeld', 'Birkenhain', 'Dornbach', 'Eisenhand', 'Falkenruf', 'Graufels', 'Hollerbusch', 'Immergrün', 'Kupferkessel', 'Mondschatten', 'Nebelfurt', 'Rabenstein', 'Silberbach', 'Sturmwind', 'Tannengrund', 'Winterfuchs'];
-
   function zufallKarte() {
     const stufe = zufall.stufe || c.klassen[0].stufe;
     return karte('Zufälliger Charakter', `<div class="zeile">
@@ -317,7 +314,7 @@
 
     const mitSachen = d.ausruestung.map((o, i) => o.items.length ? i : -1).filter(i => i >= 0);
     c.ausruestung.klasse = mitSachen.length ? eins(mitSachen) : 0;
-    c.name = `${eins(VORNAMEN)} ${eins(NACHNAMEN)}`;
+    c.name = window.NAMEN.wuerfle({ spezies: R.spezies(c)?.name });
     c.gesinnung = eins(C.GESINNUNGEN.filter(g => !/böse/i.test(g)));
     filter.zauber = '';
     zufallsEntscheidungen(d.haupt);
@@ -672,8 +669,18 @@
   }
 
   // ---------- Schritt: Details ----------
+  const namensWahl = { herkunft: '', geschlecht: '', umfang: 'beide' };
+  function namensWuerfel() {
+    const liste = (id, label, werte) => feld(label, `<select id="name-${id}">${werte.map(([v, l]) => option(v, l, namensWahl[id])).join('')}</select>`);
+    return `<div class="zeile namen">
+      ${liste('herkunft', 'Herkunft', [['', `Passend zur Spezies (${R.spezies(c)?.name || 'Mensch'})`], ...window.NAMEN.herkuenfte])}
+      ${liste('geschlecht', 'Geschlecht', [['', 'Egal'], ['m', 'Männlich'], ['w', 'Weiblich']])}
+      ${liste('umfang', 'Umfang', [['beide', 'Vor- und Nachname'], ['vor', 'Nur Vorname']])}
+      <button data-act="name-zufall">Zufälliger Name</button></div>`;
+  }
   function sDetails() {
     return karte('Über deinen Charakter', `<div class="zeile">${feld('Name', eingabe('name'))}${feld('Spielername', eingabe('spieler'))}${feld('Gesinnung', select('gesinnung', C.GESINNUNGEN))}</div>
+      ${namensWuerfel()}
       <div class="zeile">${feld('Alter', eingabe('alter'))}${feld('Körpergröße', eingabe('groesseText'))}${feld('Gewicht', eingabe('gewicht'))}${feld('Erfahrungspunkte', eingabe('ep'))}</div>
       ${feld('Aussehen', `<textarea data-bind="aussehen" id="f-aussehen" rows="4">${esc(c.aussehen)}</textarea>`)}
       ${feld('Persönlichkeit und Hintergrundgeschichte', `<textarea data-bind="geschichte" id="f-geschichte" rows="8">${esc(c.geschichte)}</textarea>`)}`);
@@ -852,6 +859,7 @@
 
   const AKTIONEN = {
     zufall: () => { zufallsCharakter(); setTimeout(() => window.scrollTo(0, 0), 0); },
+    'name-zufall': () => { c.name = window.NAMEN.wuerfle({ ...namensWahl, spezies: R.spezies(c)?.name }); },
     'klasse-neu': () => { const frei = DB.klassen.find(k => !c.klassen.some(x => x.id === k.id)); c.klassen.push({ id: frei.id, stufe: 1, unterklasse: '', wahlen: {} }); },
     'klasse-weg': el => c.klassen.splice(+el.dataset.i, 1),
     'tp-wuerfeln': () => R.berechne(c).tp.zeilen.slice(1).forEach(z => { if (!c.tp.wuerfe[z.key]) c.tp.wuerfe[z.key] = w(z.tw); }),
@@ -917,6 +925,7 @@
     if (el.id === 'zufall-klasse') { zufall.klasse = el.value; return; }
     if (el.id === 'zufall-spezies') { zufall.spezies = el.value; return; }
     if (el.id === 'zufall-stufe') { zufall.stufe = +el.value; return; }
+    if (el.id.startsWith('name-')) { namensWahl[el.id.slice(5)] = el.value; return; }
     if (d.datei) { dateiLesen(el); return; }
     if (d.filter) { if ((filter[d.filter] || '') !== el.value) { filter[d.filter] = el.value; render(); } return; }
     if (d.klasse != null || d.bind || (d.list && el.checked)) zuletzt = el.value;
