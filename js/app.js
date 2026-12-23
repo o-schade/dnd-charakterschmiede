@@ -23,7 +23,26 @@
   };
   try { baueDB(pakete); } catch { baueDB([]); }
   const sicherePakete = () => window.Speicher.sichere(pakete).catch(() => frage('Das Paket konnte nicht gespeichert werden. Es gilt nur bis zum Neuladen der Seite.'));
-  const talentOption = t => [t.name, t.kat === 'DARK' ? `${t.name} (Dunkle Gabe)` : t.kat === 'MARK' ? `${t.name} (Drachenmal)` : t.name];
+  // Aus welchem Buch ein Eintrag stammt; danach werden die Auswahllisten gegliedert.
+  const buch = x => { const q = x?.quelle || ''; return /Ravenloft/i.test(q) ? 'Ravenloft' : /Eberron/i.test(q) ? 'Eberron' : !q || /Spielerhandbuch|Zauberkarten/i.test(q) ? 'Spielerhandbuch' : q; };
+  const BUECHER = ['Spielerhandbuch', 'Ravenloft', 'Eberron'];
+  const nachBuch = (liste, von) => {
+    const g = new Map();
+    liste.forEach(x => { const b = von(x); if (!g.has(b)) g.set(b, []); g.get(b).push(x); });
+    const rang = b => (BUECHER.indexOf(b) + 1) || 9;
+    return [...g].sort((a, b) => rang(a[0]) - rang(b[0]));
+  };
+  // Auswahlliste mit Überschrift je Buch; stammt alles aus einem Buch, entfällt die Gliederung.
+  const optionen = (liste, von, zeile) => {
+    const g = nachBuch(liste, von);
+    return g.length < 2 ? liste.map(zeile).join('') : g.map(([b, l]) => `<optgroup label="${b}">${l.map(zeile).join('')}</optgroup>`).join('');
+  };
+  const knoepfe = (liste, knopf) => {
+    const g = nachBuch(liste, buch);
+    return g.length < 2 ? `<div class="chips">${liste.map(knopf).join('')}</div>` : g.map(([b, l]) => `<h5 class="buch">${b}</h5><div class="chips">${l.map(knopf).join('')}</div>`).join('');
+  };
+  // Einträge sind [Wert, Beschriftung, gesperrt, Buch].
+  const talentOption = t => [t.name, t.kat === 'DARK' ? `${t.name} (Dunkle Gabe)` : t.kat === 'MARK' ? `${t.name} (Drachenmal)` : t.name, false, buch(t)];
 
   const neu = () => ({
     id: 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: '', spieler: '', gesinnung: '', alter: '', groesseText: '', gewicht: '', aussehen: '', geschichte: '', ep: '',
@@ -85,7 +104,7 @@
   const option = (v, label, sel, dis) => `<option value="${esc(v)}"${String(v) === String(sel ?? '') ? ' selected' : ''}${dis ? ' disabled' : ''}>${esc(label)}</option>`;
   const select = (path, werte, leer = '– wählen –', extra = '') => {
     const sel = get(c, path) ?? '';
-    return `<select data-bind="${path}" id="f-${path}" ${extra}>${leer === null ? '' : option('', leer, sel)}${werte.map(w => Array.isArray(w) ? option(w[0], w[1], sel, w[2]) : option(w, w, sel)).join('')}</select>`;
+    return `<select data-bind="${path}" id="f-${path}" ${extra}>${leer === null ? '' : option('', leer, sel)}${optionen(werte, w => w[3] || 'Spielerhandbuch', w => Array.isArray(w) ? option(w[0], w[1], sel, w[2]) : option(w, w, sel))}</select>`;
   };
   const feld = (label, inhalt, klasse = '') => `<label class="feld ${klasse}"><span>${label}</span>${inhalt}</label>`;
   const eingabe = (path, typ = 'text', extra = '') => `<input type="${typ}" data-bind="${path}" id="f-${path}" value="${esc(get(c, path) ?? '')}" ${extra}>`;
@@ -227,7 +246,7 @@
   function zufallKarte() {
     const stufe = zufall.stufe || c.klassen[0].stufe;
     return karte('Zufälliger Charakter', `<div class="zeile">
-      ${feld('Klasse', `<select id="zufall-klasse">${option('', 'Zufällig', zufall.klasse)}${DB.klassen.map(k => option(k.id, k.name, zufall.klasse)).join('')}</select>`)}
+      ${feld('Klasse', `<select id="zufall-klasse">${option('', 'Zufällig', zufall.klasse)}${optionen(DB.klassen, buch, k => option(k.id, k.name, zufall.klasse))}</select>`)}
       ${feld('Stufe', `<select id="zufall-stufe">${Array.from({ length: 20 }, (_, n) => option(n + 1, String(n + 1), stufe)).join('')}</select>`)}
       <button class="primaer" data-act="zufall">Zufällig erstellen</button></div>
       <p class="klein">Legt einen neuen Charakter mit fertig getroffenen Entscheidungen und einem vorgefertigten Hintergrund an. Vorhandene Charaktere bleiben erhalten.</p>`);
@@ -309,10 +328,10 @@
     return zufallKarte() + c.klassen.map((k, i) => {
       const d = R.klasse(k.id);
       const andere = c.klassen.filter((_, j) => j !== i).map(x => x.id);
-      const unter = DB.unterklassen.filter(u => u.klasse === k.id).map(u => u.name);
+      const unter = DB.unterklassen.filter(u => u.klasse === k.id).sort((a, b) => a.name.localeCompare(b.name, 'de')).map(u => [u.name, u.name, false, buch(u)]);
       return karte(c.klassen.length > 1 ? (i === 0 ? 'Startklasse' : 'Zusatzklasse') : 'Klasse', `
         <div class="zeile">
-          ${feld('Klasse', `<select data-klasse="${i}" id="f-klasse-${i}">${DB.klassen.map(x => option(x.id, x.name, k.id, andere.includes(x.id))).join('')}</select>`)}
+          ${feld('Klasse', `<select data-klasse="${i}" id="f-klasse-${i}">${optionen(DB.klassen, buch, x => option(x.id, x.name, k.id, andere.includes(x.id)))}</select>`)}
           ${feld('Stufe', select(`klassen.${i}.stufe`, Array.from({ length: 20 }, (_, n) => [n + 1, String(n + 1), gesamt - k.stufe + n + 1 > 20]), null, 'data-num'))}
           ${k.stufe >= 3 ? feld('Unterklasse', select(`klassen.${i}.unterklasse`, unter)) : ''}
           ${i > 0 ? `<button data-act="klasse-weg" data-i="${i}">Entfernen</button>` : ''}
@@ -334,8 +353,8 @@
   // ---------- Schritt: Hintergrund ----------
   function sHintergrund() {
     const h = c.hintergrund, hg = R.hintergrund(c);
-    const wahl = karte('Hintergrund', `<div class="chips">${[...DB.hintergruende, { id: 'eigen', name: 'Eigener Hintergrund' }].map(x =>
-      `<button class="chip${h.id === x.id ? ' an' : ''}" data-act="hg" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`);
+    const hgKnopf = x => `<button class="chip${h.id === x.id ? ' an' : ''}" data-act="hg" data-id="${esc(x.id)}">${esc(x.name)}</button>`;
+    const wahl = karte('Hintergrund', knoepfe(DB.hintergruende, hgKnopf) + `<div class="chips eigen">${hgKnopf({ id: 'eigen', name: 'Eigener Hintergrund' })}</div>`);
     const herkunftstalente = R.herkunftstalente().map(talentOption);
     if (h.id === 'eigen') {
       return wahl + karte('Eigener Hintergrund (Spielleiterhandbuch 2024)', `
@@ -348,12 +367,12 @@
         <p class="klein">5. Die Ausrüstung im Wert von 50 GM stellst du im Schritt „Ausrüstung“ zusammen.</p>`);
     }
     if (!hg) return wahl;
-    const basis = DB.hintergruende.find(x => x.id === h.id), optionen = R.talentOptionen(basis);
+    const basis = DB.hintergruende.find(x => x.id === h.id), wahlTalente = R.talentOptionen(basis);
     return wahl + karte(esc(hg.name), `
       <dl><dt>Attribute</dt><dd>${hg.attribute.map(attrName).join(', ')}</dd>
       <dt>Talent</dt><dd>${esc(hg.talent)}${hg.talentListe ? ` (${esc(R.klasse(hg.talentListe)?.name)})` : ''}</dd>
       <dt>Fertigkeiten</dt><dd>${hg.skills.map(esc).join(', ')}</dd></dl>
-      ${optionen.length ? feld('Talent wählen', `<select data-bind="hintergrund.talentOption" id="f-hintergrund.talentOption">${optionen.map(n => option(...talentOption(DB.talentMap.get(n)), hg.talent)).join('')}</select>`) : ''}
+      ${wahlTalente.length ? feld('Talent wählen', `<select data-bind="hintergrund.talentOption" id="f-hintergrund.talentOption">${optionen(wahlTalente.map(n => talentOption(DB.talentMap.get(n))), t => t[3], t => option(t[0], t[1], hg.talent))}</select>`) : ''}
       ${basis.werkzeugGruppe ? feld('Werkzeug', select('hintergrund.werkzeug', C.WERKZEUGGRUPPEN[basis.werkzeugGruppe])) : `<p>Werkzeug: ${esc(hg.werkzeug)}</p>`}
       ${details('Talent: ' + esc(hg.talent), md(DB.talentMap.get(hg.talent)?.text || ''))}`);
   }
@@ -368,7 +387,7 @@
   // ---------- Schritt: Spezies ----------
   function sSpezies() {
     const sp = R.spezies(c);
-    let out = karte('Spezies', `<div class="chips">${DB.spezies.map(s => `<button class="chip${sp?.name === s.name ? ' an' : ''}" data-act="spezies" data-id="${esc(s.id || s.name)}">${esc(s.name)}</button>`).join('')}</div>`);
+    let out = karte('Spezies', knoepfe(DB.spezies, s => `<button class="chip${sp?.name === s.name ? ' an' : ''}" data-act="spezies" data-id="${esc(s.id || s.name)}">${esc(s.name)}</button>`));
     if (sp) {
       const herkunft = R.herkunftstalente().map(talentOption);
       out += karte(esc(sp.name), `
@@ -452,7 +471,7 @@
       if (k.id === 'druide' && k.stufe >= 3) t += feld('Zirkel des Landes: Art des Landes', select(base + '.land', Object.keys(C.LAENDER)));
       R.stilPlaetze(k).forEach(pl => {
         const andere = b.talente.filter(x => x.key !== `stil-${k.id}-${pl}`).map(x => x.name);
-        const stile = DB.talente.filter(x => x.kat === 'FIGHTING_STYLE').map(x => [x.name, x.name, andere.includes(x.name)]);
+        const stile = DB.talente.filter(x => x.kat === 'FIGHTING_STYLE').map(x => [x.name, x.name, andere.includes(x.name), buch(x)]);
         if (k.id === 'paladin') stile.push(['zauberkrieger', 'Gesegneter Krieger (2 Klerikerzaubertricks)']);
         if (k.id === 'waldlaeufer') stile.push(['zauberkrieger', 'Druidischer Krieger (2 Druidenzaubertricks)']);
         t += feld('Kampfstil', select(`${base}.kampfstil.${pl}`, stile));
@@ -502,7 +521,7 @@
         const erfuellt = x => (!x.braucht || andere.some(y => y.name === x.braucht)) && (!x.brauchtKat || andere.some(y => y.kat === x.brauchtKat)) && (x.kat !== 'MARK' || !andere.some(y => y.kat === 'MARK'));
         const gew = wk.asi?.[s];
         const liste = DB.talente.filter(x => x.name === gew || (erfuellt(x) && (epic ? x.kat !== 'FIGHTING_STYLE' || d.kampfstil : ['GENERAL', 'ORIGIN', 'DARK', 'MARK'].includes(x.kat) || (x.kat === 'FIGHTING_STYLE' && d.kampfstil))));
-        t += feld(`Stufe ${s}: ${epic ? 'Epische Gabe / Talent' : 'Talent'}`, select(`${base}.asi.${s}`, liste.map(x => [...talentOption(x), genommen.includes(x.name)])));
+        t += feld(`Stufe ${s}: ${epic ? 'Epische Gabe / Talent' : 'Talent'}`, select(`${base}.asi.${s}`, liste.map(x => { const t = talentOption(x); t[2] = genommen.includes(x.name); return t; })));
       });
       if (t) out += karte(`${esc(d.name)} (Stufe ${k.stufe})`, t);
     });

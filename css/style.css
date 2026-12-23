@@ -208,3 +208,7 @@ table.rtab th { font-size: inherit; text-transform: none; }
   .wtab { font-size: 10pt; }
   .wtab tr { break-inside: avoid; }
 }
+
+/* Auswahl nach Büchern gegliedert. */
+h5.buch { margin: .7rem 0 .3rem; border-bottom: 1px solid #c9bfa8; }
+.chips.eigen { margin-top: .7rem; }
