@@ -239,12 +239,15 @@
   }
 
   // ---------- Zufälliger Charakter ----------
-  const zufall = { stufe: null, klasse: '', spezies: '' };
+  const zufall = { stufe: null, klasse: '', spezies: '', unterklasse: '' };
   const eins = l => l[Math.floor(Math.random() * l.length)];
   function zufallKarte() {
     const stufe = zufall.stufe || c.klassen[0].stufe;
+    // Unterklassen gibt es erst ab Stufe 3 und nur zu einer fest gewählten Klasse.
+    const unter = stufe >= 3 ? DB.unterklassen.filter(u => u.klasse === zufall.klasse).sort((a, b) => a.name.localeCompare(b.name, 'de')) : [];
     return karte('Zufälliger Charakter', `<div class="zeile">
       ${feld('Klasse', `<select id="zufall-klasse">${option('', 'Zufällig', zufall.klasse)}${optionen(DB.klassen, buch, k => option(k.id, k.name, zufall.klasse))}</select>`)}
+      ${unter.length ? feld('Unterklasse', `<select id="zufall-unterklasse">${option('', 'Zufällig', zufall.unterklasse)}${optionen(unter, buch, u => option(u.name, u.name, zufall.unterklasse))}</select>`) : ''}
       ${feld('Spezies', `<select id="zufall-spezies">${option('', 'Zufällig', zufall.spezies)}${optionen(DB.spezies, buch, s => option(s.id || s.name, s.name, zufall.spezies))}</select>`)}
       ${feld('Stufe', `<select id="zufall-stufe">${Array.from({ length: 20 }, (_, n) => option(n + 1, String(n + 1), stufe)).join('')}</select>`)}
       <button class="primaer" data-act="zufall">Zufällig erstellen</button></div>
@@ -293,7 +296,7 @@
     const d = R.klasse(zufall.klasse) || eins(DB.klassen);
     c = neu(); chars[c.id] = c;
     const unter = DB.unterklassen.filter(u => u.klasse === d.id).map(u => u.name);
-    c.klassen = [{ id: d.id, stufe, unterklasse: stufe >= 3 && unter.length ? eins(unter) : '', wahlen: {} }];
+    c.klassen = [{ id: d.id, stufe, unterklasse: stufe >= 3 && unter.length ? (unter.includes(zufall.unterklasse) ? zufall.unterklasse : eins(unter)) : '', wahlen: {} }];
 
     const basis = eins(DB.hintergruende);
     c.hintergrund.id = basis.id;
@@ -922,9 +925,10 @@
   document.addEventListener('change', e => {
     const el = e.target, d = el.dataset;
     if (el.id === 'charwahl') { c = chars[el.value] = normalisiere(chars[el.value]); aendern(); return; }
-    if (el.id === 'zufall-klasse') { zufall.klasse = el.value; return; }
+    if (el.id === 'zufall-klasse') { zufall.klasse = el.value; zufall.unterklasse = ''; render(); return; }
+    if (el.id === 'zufall-unterklasse') { zufall.unterklasse = el.value; return; }
     if (el.id === 'zufall-spezies') { zufall.spezies = el.value; return; }
-    if (el.id === 'zufall-stufe') { zufall.stufe = +el.value; return; }
+    if (el.id === 'zufall-stufe') { zufall.stufe = +el.value; render(); return; }
     if (el.id.startsWith('name-')) { namensWahl[el.id.slice(5)] = el.value; return; }
     if (d.datei) { dateiLesen(el); return; }
     if (d.filter) { if ((filter[d.filter] || '') !== el.value) { filter[d.filter] = el.value; render(); } return; }
