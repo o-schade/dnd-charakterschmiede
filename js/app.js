@@ -238,7 +238,7 @@
   }
 
   // ---------- Zufälliger Charakter ----------
-  const zufall = { stufe: null, klasse: '' };
+  const zufall = { stufe: null, klasse: '', spezies: '' };
   const eins = l => l[Math.floor(Math.random() * l.length)];
   const VORNAMEN = ['Alrik', 'Brida', 'Corin', 'Dara', 'Elvan', 'Fenja', 'Garrik', 'Hedda', 'Ilvar', 'Jora', 'Kaelen', 'Liska', 'Merrit', 'Nyra', 'Orin', 'Perrin', 'Quilla', 'Roderik', 'Sariel', 'Tavi', 'Ulric', 'Vanja', 'Wendel', 'Yara', 'Zoran'];
   const NACHNAMEN = ['Aschenfeld', 'Birkenhain', 'Dornbach', 'Eisenhand', 'Falkenruf', 'Graufels', 'Hollerbusch', 'Immergrün', 'Kupferkessel', 'Mondschatten', 'Nebelfurt', 'Rabenstein', 'Silberbach', 'Sturmwind', 'Tannengrund', 'Winterfuchs'];
@@ -247,6 +247,7 @@
     const stufe = zufall.stufe || c.klassen[0].stufe;
     return karte('Zufälliger Charakter', `<div class="zeile">
       ${feld('Klasse', `<select id="zufall-klasse">${option('', 'Zufällig', zufall.klasse)}${optionen(DB.klassen, buch, k => option(k.id, k.name, zufall.klasse))}</select>`)}
+      ${feld('Spezies', `<select id="zufall-spezies">${option('', 'Zufällig', zufall.spezies)}${optionen(DB.spezies, buch, s => option(s.id || s.name, s.name, zufall.spezies))}</select>`)}
       ${feld('Stufe', `<select id="zufall-stufe">${Array.from({ length: 20 }, (_, n) => option(n + 1, String(n + 1), stufe)).join('')}</select>`)}
       <button class="primaer" data-act="zufall">Zufällig erstellen</button></div>
       <p class="klein">Legt einen neuen Charakter mit fertig getroffenen Entscheidungen und einem vorgefertigten Hintergrund an. Vorhandene Charaktere bleiben erhalten.</p>`);
@@ -302,7 +303,7 @@
     const talente = R.talentOptionen(basis);
     if (talente.length) c.hintergrund.talentOption = eins(talente);
 
-    const art = eins(DB.spezies);
+    const art = DB.spezies.find(s => (s.id || s.name) === zufall.spezies) || eins(DB.spezies);
     c.spezies.id = art.id || art.name;
     if (art.optionen) c.spezies.option = eins(art.optionen).name;
     c.spezies.groesse = art.groessen.length > 1 ? eins(art.groessen) : '';
@@ -909,6 +910,7 @@
     const el = e.target, d = el.dataset;
     if (el.id === 'charwahl') { c = chars[el.value] = normalisiere(chars[el.value]); aendern(); return; }
     if (el.id === 'zufall-klasse') { zufall.klasse = el.value; return; }
+    if (el.id === 'zufall-spezies') { zufall.spezies = el.value; return; }
     if (el.id === 'zufall-stufe') { zufall.stufe = +el.value; return; }
     if (d.datei) { dateiLesen(el); return; }
     if (d.filter) { if ((filter[d.filter] || '') !== el.value) { filter[d.filter] = el.value; render(); } return; }
