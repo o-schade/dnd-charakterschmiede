@@ -27,6 +27,7 @@ OCR-Fehler und Regelfehler sind möglich. Im Zweifel gilt das Buch.
 Charaktere liegen im Speicher des Browsers. Zur Sicherung „Exportieren“ verwenden.
 
 ## Mehr als das SRD
+Ohne Buchdatei zeigt die Seite eine selbst gezeichnete Bogenvorlage mit demselben Aufbau (`js/vorlage.js`).
 Dieses Repository enthält nur Inhalte aus dem SRD 5.2.1. Alles Weitere (Bücher, Originalbogen) steckt in einer
 eigenen Datei, die nicht Teil des Repositorys ist. Unter „Inhalte“ → „Paket importieren“ hochladen; sie bleibt im Browser.
 **Buchtexte, PDFs und diese Datei nicht einchecken.**
