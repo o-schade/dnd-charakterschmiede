@@ -243,6 +243,7 @@ h5.buch { margin: .7rem 0 .3rem; border-bottom: 1px solid #c9bfa8; }
   .karte { padding: .8rem; }
   .zeile > .feld { flex: 1 1 8rem; min-width: 0; }
   .zeile > .feld.schmal { flex: 0 1 6rem; }
+  .zeile.namen > .feld:first-child { flex-basis: 100%; }
   .feld select, .feld input, .feld textarea { width: 100%; }
   .nur-mobil { display: inline-block; }
   .blatt.original { min-width: 0; }
