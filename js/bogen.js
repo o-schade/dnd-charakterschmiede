@@ -173,6 +173,14 @@
       return seite1 + seite2;
     };
 
+    // Würfeltabellen der Unterklasse (z. B. Woge der Wilden Magie) bekommen eine eigene Seite.
+    const tabellen = c.klassen.filter(k => k.stufe >= 3).map(k => R.unterklasseVon(k)?.bogenTabelle).filter(Boolean);
+    const tabellenSeiten = tabellen.map(tb => `<div class="blatt anhang tabellenseite">
+      <h2>Anhang: ${esc(tb.titel)} <small>${esc(c.name)}</small></h2>
+      <p>${esc(tb.einleitung)}</p>
+      <table class="wtab"><thead><tr>${tb.kopf.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead>
+      <tbody>${tb.zeilen.map(z => `<tr>${z.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
+
     const alleOffen = Object.values(offen).flat();
     return `<div class="werkzeug nichtdrucken">
         <button class="primaer" data-act="drucken">${window.claude?.use ? 'Druckdatei speichern' : 'Drucken / als PDF speichern'}</button>
@@ -180,6 +188,7 @@
         <button data-act="bogen-reset">Manuelle Änderungen zurücksetzen</button>
         <label><input type="checkbox" id="mit-anhang"${druck['mit-anhang'] ? ' checked' : ''}> Anhang mit Regeltexten drucken</label>
         ${zauber.some(z => z.d) ? `<label><input type="checkbox" id="mit-zauber"${druck['mit-zauber'] ? ' checked' : ''}> Zauberbeschreibungen drucken</label>` : ''}
+        ${tabellen.length ? `<label><input type="checkbox" id="mit-tabelle"${druck['mit-tabelle'] ? ' checked' : ''}> ${tabellen.map(tb => esc(tb.titel)).join(' · ')}: Tabelle drucken</label>` : ''}
         <p class="klein">Jedes Feld kannst du direkt überschreiben. Geänderte Felder sind farbig markiert und bleiben erhalten, auch wenn sich der Charakter ändert.</p>
         ${alleOffen.length ? `<p class="hinweis">Noch offen: ${alleOffen.map(esc).join(' · ')}</p>` : ''}
       </div>
@@ -230,6 +239,7 @@
         ${R.uniq(b.talente.map(x => x.name)).map(n => artikel(`<h5>${esc(n)} <small>Talent</small></h5>`, md(DB.talentMap.get(n)?.text || ''))).join('')}
       </div>
     </div>
+    ${tabellenSeiten}
     ${zauber.some(z => z.d) ? `<div class="blatt anhang zauberseite">
       <h2>Anhang: Zaubertricks & Zauber <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
@@ -244,7 +254,7 @@
   const artikel = (kopf, text) => `<article>${/^<p>/.test(text) ? text.replace(/^<p>[\s\S]*?<\/p>/, p => `<div class="zusammen">${kopf}${p}</div>`) : kopf + text}</article>`;
   const absatz = p => p.split('\n').every(z => /^\|.*\|$/.test(z)) ? `<table class="rtab">${p.split('\n').map((z, i) => `<tr>${z.split('|').slice(1, -1).map(x => i ? `<td>${x.trim()}</td>` : `<th>${x.trim()}</th>`).join('')}</tr>`).join('')}</table>` : `<p>${p.replace(/\n/g, ' ')}</p>`;
   // Welche Anhänge gedruckt werden; bleibt beim Neuzeichnen erhalten.
-  const druck = { 'mit-anhang': true, 'mit-zauber': true };
+  const druck = { 'mit-anhang': true, 'mit-zauber': true, 'mit-tabelle': true };
   document.addEventListener('change', e => { if (e.target.id in druck) druck[e.target.id] = e.target.checked; });
 
   // − und + zählen die Munition herunter oder hoch.
