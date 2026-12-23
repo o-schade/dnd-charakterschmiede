@@ -108,13 +108,14 @@
   };
   const feld = (label, inhalt, klasse = '') => `<label class="feld ${klasse}"><span>${label}</span>${inhalt}</label>`;
   const eingabe = (path, typ = 'text', extra = '') => `<input type="${typ}" data-bind="${path}" id="f-${path}" value="${esc(get(c, path) ?? '')}" ${extra}>`;
+  const INFO = '<button type="button" class="info" aria-label="Erklärung">ⓘ</button>';
   // Mehrfachauswahl mit Obergrenze. „belegt“ sind aus anderen Quellen bereits vorhandene Einträge.
   const auswahl = (path, werte, max, belegt = [], info = {}) => {
     const gew = get(c, path) || [];
     const n = gew.filter(x => werte.includes(x)).length;
     return `<div class="zaehler ${n === max ? 'ok' : 'offen'}">${n} / ${max} gewählt</div><div class="chips">${werte.map((w, i) => {
       const an = gew.includes(w), weg = !an && (n >= max || belegt.includes(w));
-      return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(info[w] || (belegt.includes(w) ? 'bereits vorhanden' : ''))}"><input type="checkbox" id="c-${path}-${i}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${esc(w)}</label>`;
+      return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(info[w] || (belegt.includes(w) ? 'bereits vorhanden' : ''))}"><input type="checkbox" id="c-${path}-${i}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${esc(w)}${info[w] ? INFO : ''}</label>`;
     }).join('')}</div>`;
   };
   const karte = (titel, inhalt, klasse = '') => `<section class="karte ${klasse}">${titel ? `<h3>${titel}</h3>` : ''}${inhalt}</section>`;
@@ -135,7 +136,7 @@
       if (!inGrad.length) return '';
       return `<h5>${g ? g + '. Grad' : 'Zaubertricks'}</h5><div class="chips">${inGrad.map(w => {
         const an = gew.includes(w), weg = !an && n >= max;
-        return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(info[w])}"><input type="checkbox" id="z-${path}-${namen.indexOf(w)}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${esc(w)}</label>`;
+        return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(info[w])}"><input type="checkbox" id="z-${path}-${namen.indexOf(w)}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${esc(w)}${INFO}</label>`;
       }).join('')}</div>`;
     }).join('') + gew.filter(x => namen.includes(x)).map(zauberDetail).join('');
   };
@@ -603,7 +604,7 @@
     const spz = b.zauber.filter(z => z.immer && !c.klassen.some(k => R.klasse(k.id).name === z.quelle) && z.quelle !== 'Talent');
     if (spz.length) out += karte('Zauber durch Spezies und Merkmale', spz.map(z => zauberDetail(z.name)).join(''));
     if (!out) return karte('', '<p>Dieser Charakter wirkt keine Zauber.</p>');
-    return karte('', `${feld('Zauber suchen', `<input type="search" data-filter="zauber" id="filter-zauber" value="${esc(filter.zauber)}">`)}<p class="klein">Beschreibung erscheint beim Überfahren; gewählte Zauber kannst du darunter aufklappen.</p>
+    return karte('', `${feld('Zauber suchen', `<input type="search" data-filter="zauber" id="filter-zauber" value="${esc(filter.zauber)}">`)}<p class="klein">Die Beschreibung erscheint beim Überfahren, am Telefon über ⓘ; gewählte Zauber kannst du darunter aufklappen.</p>
       ${einzeln([...fest, ...pakete]).some(p => p.zauber) ? '' : '<p class="hinweis">Im Moment stehen nur die SRD-Zauber zur Wahl. <label class="knopf">Zauberpaket importieren<input type="file" accept=".json" data-datei="paket" hidden></label></p>'}`) + out;
   }
 
@@ -778,6 +779,9 @@
     $('#charwahl').innerHTML = Object.values(chars).map(x => option(x.id, x.name || 'Unbenannter Charakter', c.id)).join('');
     $('#nav').innerHTML = SCHRITTE.map(([id, label]) => `<button class="${schritt === id ? 'an' : ''}" data-schritt="${id}">${label}${o[id]?.length ? `<b title="${esc(o[id].join('\n'))}">${o[id].length}</b>` : ''}</button>`).join('');
     const i = SCHRITTE.findIndex(s => s[0] === schritt);
+    // Den aktiven Reiter in die Mitte der Leiste holen.
+    const reiter = $('#nav button.an');
+    $('#nav').scrollLeft = reiter.offsetLeft - ($('#nav').clientWidth - reiter.offsetWidth) / 2;
     $('#inhalt').innerHTML = (speicherFehler ? '<p class="warnung">Speichern im Browser nicht möglich. Bitte sichere den Charakter über „Exportieren“.</p>' : '') +
       (o[schritt]?.length ? `<p class="hinweis">Noch offen: ${o[schritt].map(esc).join(' · ')}</p>` : '') + SCHRITTE[i][2]() +
       (i < 8 ? `<div class="weiter">${i > 0 ? `<button data-schritt="${SCHRITTE[i - 1][0]}">← ${SCHRITTE[i - 1][1]}</button>` : '<span></span>'}<button class="primaer" data-schritt="${SCHRITTE[i + 1][0]}">${SCHRITTE[i + 1][1]} →</button></div>` : '');
@@ -895,6 +899,7 @@
       if (n) c.kauf.push(km ? { name: `${n} (${R.geld(km)})`, menge: 1, km } : { name: n, menge: 1, geschenkt: true });
     },
     'paket-weg': el => { pakete.splice(+el.dataset.i, 1); sicherePakete(); baueDB(pakete); c = chars[c.id] = normalisiere(c); },
+    'bogen-zoom': () => document.body.classList.toggle('bogen-gross'),
     'bogen-reset': async () => { if (await frage('Alle manuellen Änderungen am Charakterbogen verwerfen?', 'Verwerfen', 'Abbrechen')) { c.bogen = {}; aendern(); } },
     drucken: () => gehostet() ? speichereDatei(dateiName() + '_bogen.html', bogenDatei(), 'text/html') : window.print()
   };
@@ -965,6 +970,14 @@
     r.readAsText(f);
   }
 
+  $('#mehr').onclick = () => $('#mehr').setAttribute('aria-expanded', $('.verwaltung').classList.toggle('offen'));
+  // Auf Touchgeräten ersetzt ein Fenster die Erklärung, die am Rechner beim Überfahren erscheint.
+  document.addEventListener('click', e => {
+    const knopf = e.target.closest('.info');
+    if (!knopf) return;
+    e.preventDefault();
+    frage(`${knopf.parentElement.textContent.replace(/ⓘ$/, '')}\n\n${knopf.parentElement.title}`, 'Schließen');
+  });
   $('#neu').onclick = () => { c = neu(); chars[c.id] = c; schritt = 'klasse'; aendern(); };
   $('#kopie').onclick = () => { c = Object.assign(JSON.parse(JSON.stringify(c)), { id: neu().id, name: (c.name || 'Charakter') + ' (Kopie)' }); chars[c.id] = c; aendern(); };
   $('#loeschen').onclick = async () => {

@@ -214,3 +214,39 @@ table.rtab th { font-size: inherit; text-transform: none; }
 /* Auswahl nach Büchern gegliedert. */
 h5.buch { margin: .7rem 0 .3rem; border-bottom: 1px solid #c9bfa8; }
 .chips.eigen { margin-top: .7rem; }
+
+/* ---------- Telefon ---------- */
+#mehr, .nur-mobil { display: none; }
+.blatt .info, .chip .info { display: none; }
+#nav { position: sticky; scrollbar-width: none; }
+@media screen and (pointer: coarse) {
+  .chip .info { display: inline-block; margin: -.25em -.6em -.25em 0; padding: .25em .4em; border: 0; background: transparent; color: inherit; opacity: .75; }
+  .chip.aus { opacity: 1; color: #a89e8e; }
+  button, select, .knopf, input:not([type=checkbox]) { min-height: 42px; }
+  .blatt button, .blatt input, .blatt select { min-height: 0; }
+  .bonus button { min-width: 42px; }
+  summary { padding: .45rem 0; }
+  input[type=checkbox] { width: 1.15rem; height: 1.15rem; }
+  .blatt input[type=checkbox] { width: auto; height: auto; }
+  .blatt.original input.ok { width: 1.25cqw; height: 1.25cqw; }
+}
+@media screen and (max-width: 650px) {
+  dialog { max-width: calc(100vw - 2rem); max-height: 80vh; white-space: pre-line; }
+  .kopf { padding: .5rem .75rem; gap: .4rem; }
+  .kopf h1 { font-size: 1.1rem; } .kopf h1 small { display: none; }
+  .verwaltung { width: 100%; }
+  .verwaltung #charwahl { flex: 1; min-width: 0; }
+  #mehr { display: inline-block; min-width: 44px; }
+  .verwaltung:not(.offen) #kopie, .verwaltung:not(.offen) #export, .verwaltung:not(.offen) #export + .knopf, .verwaltung:not(.offen) #loeschen { display: none; }
+  nav { padding: .4rem .75rem; }
+  main { padding: .75rem; }
+  .karte { padding: .8rem; }
+  .zeile > .feld { flex: 1 1 8rem; min-width: 0; }
+  .zeile > .feld.schmal { flex: 0 1 6rem; }
+  .feld select, .feld input, .feld textarea { width: 100%; }
+  .nur-mobil { display: inline-block; }
+  .blatt.original { min-width: 0; }
+  body.bogen-gross .blatt.original { min-width: 900px; }
+  .werkzeug button { margin-bottom: .35rem; }
+  .werkzeug .primaer { width: 100%; }
+}
