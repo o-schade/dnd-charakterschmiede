@@ -218,10 +218,95 @@
     return o;
   }
 
+  // ---------- Zufälliger Charakter ----------
+  const zufall = { stufe: null, klasse: '' };
+  const eins = l => l[Math.floor(Math.random() * l.length)];
+  const VORNAMEN = ['Alrik', 'Brida', 'Corin', 'Dara', 'Elvan', 'Fenja', 'Garrik', 'Hedda', 'Ilvar', 'Jora', 'Kaelen', 'Liska', 'Merrit', 'Nyra', 'Orin', 'Perrin', 'Quilla', 'Roderik', 'Sariel', 'Tavi', 'Ulric', 'Vanja', 'Wendel', 'Yara', 'Zoran'];
+  const NACHNAMEN = ['Aschenfeld', 'Birkenhain', 'Dornbach', 'Eisenhand', 'Falkenruf', 'Graufels', 'Hollerbusch', 'Immergrün', 'Kupferkessel', 'Mondschatten', 'Nebelfurt', 'Rabenstein', 'Silberbach', 'Sturmwind', 'Tannengrund', 'Winterfuchs'];
+
+  function zufallKarte() {
+    const stufe = zufall.stufe || c.klassen[0].stufe;
+    return karte('Zufälliger Charakter', `<div class="zeile">
+      ${feld('Klasse', `<select id="zufall-klasse">${option('', 'Zufällig', zufall.klasse)}${DB.klassen.map(k => option(k.id, k.name, zufall.klasse)).join('')}</select>`)}
+      ${feld('Stufe', `<select id="zufall-stufe">${Array.from({ length: 20 }, (_, n) => option(n + 1, String(n + 1), stufe)).join('')}</select>`)}
+      <button class="primaer" data-act="zufall">Zufällig erstellen</button></div>
+      <p class="klein">Legt einen neuen Charakter mit fertig getroffenen Entscheidungen und einem vorgefertigten Hintergrund an. Vorhandene Charaktere bleiben erhalten.</p>`);
+  }
+
+  // Füllt alle noch offenen Auswahlfelder der Schritte Spezies, Entscheidungen und Zauber. Jede Runde trifft eine
+  // Entscheidung und liest die Felder neu ein, damit Abhängigkeiten und Sperren wie beim Klicken gelten.
+  function zufallsEntscheidungen(haupt) {
+    const fertig = new Set();
+    for (let runde = 0; runde < 500; runde++) {
+      const t = document.createElement('template');
+      t.innerHTML = sSpezies() + sWahlen() + sZauber();
+      const wahl = [...t.content.querySelectorAll('select[data-bind]')].find(s => {
+        const pfad = s.dataset.bind;
+        return !fertig.has(pfad) && (get(c, pfad) ?? '') === '' && [...s.options].some(o => o.value && !o.disabled);
+      });
+      if (wahl) {
+        const pfad = wahl.dataset.bind, werte = [...wahl.options].filter(o => o.value && !o.disabled).map(o => o.value);
+        // Attributsboni gehen möglichst auf die Hauptattribute der Klasse.
+        const lieber = /\.a[12]$/.test(pfad) ? haupt.find(a => werte.includes(a) && R.berechne(c).att[a] < 19) : null;
+        set(c, pfad, lieber || (/\.asi\./.test(pfad) && werte.includes('Attributswerterhöhung') && Math.random() < .5 ? 'Attributswerterhöhung' : eins(werte)));
+        fertig.add(pfad);
+        continue;
+      }
+      let gefuellt = false;
+      for (const z of t.content.querySelectorAll('.zaehler')) {
+        const max = Number(/\/\s*(\d+)/.exec(z.textContent)?.[1]);
+        let n = z.nextElementSibling;
+        while (n && !n.querySelector?.('input[data-list]')) n = n.nextElementSibling;
+        const pfad = n?.querySelector('input[data-list]').dataset.list;
+        if (!pfad) continue;
+        const alle = [...t.content.querySelectorAll('input[data-list]')].filter(x => x.dataset.list === pfad);
+        const gew = get(c, pfad) || [];
+        const frei = alle.filter(x => !x.disabled && !gew.includes(x.value)).map(x => x.value);
+        if (alle.filter(x => gew.includes(x.value)).length < max && frei.length) {
+          set(c, pfad, [...gew, eins(frei)]); gefuellt = true; break;
+        }
+      }
+      if (!gefuellt) return;
+    }
+  }
+
+  function zufallsCharakter() {
+    const stufe = zufall.stufe || c.klassen[0].stufe;
+    const d = R.klasse(zufall.klasse) || eins(DB.klassen);
+    c = neu(); chars[c.id] = c;
+    const unter = DB.unterklassen.filter(u => u.klasse === d.id).map(u => u.name);
+    c.klassen = [{ id: d.id, stufe, unterklasse: stufe >= 3 && unter.length ? eins(unter) : '', wahlen: {} }];
+
+    const basis = eins(DB.hintergruende);
+    c.hintergrund.id = basis.id;
+    if (basis.werkzeugGruppe) c.hintergrund.werkzeug = eins(C.WERKZEUGGRUPPEN[basis.werkzeugGruppe]);
+    const talente = R.talentOptionen(basis);
+    if (talente.length) c.hintergrund.talentOption = eins(talente);
+
+    const art = eins(DB.spezies);
+    c.spezies.id = art.id || art.name;
+    if (art.optionen) c.spezies.option = eins(art.optionen).name;
+    c.spezies.groesse = art.groessen.length > 1 ? eins(art.groessen) : '';
+
+    // Standardsatz in der für die Klasse empfohlenen Verteilung, Hintergrundbonus auf die stärksten Attribute.
+    C.ATTR.forEach((a, i) => c.werte.zuweisung[a.id] = d.standard[i]);
+    const wert = a => (d.haupt.includes(a) ? 100 : 0) + c.werte.zuweisung[a];
+    const [erstes, zweites] = [...R.hintergrund(c).attribute].sort((a, b) => wert(b) - wert(a));
+    c.boost.werte = { [erstes]: 2, [zweites]: 1 };
+
+    const mitSachen = d.ausruestung.map((o, i) => o.items.length ? i : -1).filter(i => i >= 0);
+    c.ausruestung.klasse = mitSachen.length ? eins(mitSachen) : 0;
+    c.name = `${eins(VORNAMEN)} ${eins(NACHNAMEN)}`;
+    c.gesinnung = eins(C.GESINNUNGEN.filter(g => !/böse/i.test(g)));
+    filter.zauber = '';
+    zufallsEntscheidungen(d.haupt);
+    schritt = 'bogen';
+  }
+
   // ---------- Schritt: Klasse ----------
   function sKlasse() {
     const gesamt = R.gesamtstufe(c);
-    return c.klassen.map((k, i) => {
+    return zufallKarte() + c.klassen.map((k, i) => {
       const d = R.klasse(k.id);
       const andere = c.klassen.filter((_, j) => j !== i).map(x => x.id);
       const unter = DB.unterklassen.filter(u => u.klasse === k.id).map(u => u.name);
@@ -742,6 +827,7 @@
   }
 
   const AKTIONEN = {
+    zufall: () => { zufallsCharakter(); setTimeout(() => window.scrollTo(0, 0), 0); },
     'klasse-neu': () => { const frei = DB.klassen.find(k => !c.klassen.some(x => x.id === k.id)); c.klassen.push({ id: frei.id, stufe: 1, unterklasse: '', wahlen: {} }); },
     'klasse-weg': el => c.klassen.splice(+el.dataset.i, 1),
     'tp-wuerfeln': () => R.berechne(c).tp.zeilen.slice(1).forEach(z => { if (!c.tp.wuerfe[z.key]) c.tp.wuerfe[z.key] = w(z.tw); }),
@@ -803,6 +889,8 @@
   document.addEventListener('change', e => {
     const el = e.target, d = el.dataset;
     if (el.id === 'charwahl') { c = chars[el.value] = normalisiere(chars[el.value]); aendern(); return; }
+    if (el.id === 'zufall-klasse') { zufall.klasse = el.value; return; }
+    if (el.id === 'zufall-stufe') { zufall.stufe = +el.value; return; }
     if (d.datei) { dateiLesen(el); return; }
     if (d.filter) { if ((filter[d.filter] || '') !== el.value) { filter[d.filter] = el.value; render(); } return; }
     if (d.klasse != null || d.bind || (d.list && el.checked)) zuletzt = el.value;
