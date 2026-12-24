@@ -106,7 +106,7 @@
   const option = (v, label, sel, dis) => `<option value="${esc(v)}"${String(v) === String(sel ?? '') ? ' selected' : ''}${dis ? ' disabled' : ''}>${esc(label)}</option>`;
   const select = (path, werte, leer = '– wählen –', extra = '') => {
     const sel = get(c, path) ?? '';
-    return `<select data-bind="${path}" id="f-${path}" ${extra}>${leer === null ? '' : option('', leer, sel)}${optionen(werte, w => w[3] || 'Spielerhandbuch', w => Array.isArray(w) ? option(w[0], w[1], sel, w[2]) : option(w, w, sel))}</select>`;
+    return `<select data-bind="${path}" id="f-${path}" ${extra}>${leer === null ? '' : option('', leer, sel)}${optionen(werte, w => (Array.isArray(w) && w[3]) || 'Spielerhandbuch', w => Array.isArray(w) ? option(w[0], w[1], sel, w[2]) : option(w, w, sel))}</select>`;
   };
   const feld = (label, inhalt, klasse = '') => `<label class="feld ${klasse}"><span>${label}</span>${inhalt}</label>`;
   const eingabe = (path, typ = 'text', extra = '') => `<input type="${typ}" data-bind="${path}" id="f-${path}" value="${esc(get(c, path) ?? '')}" ${extra}>`;
