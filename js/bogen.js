@@ -171,7 +171,7 @@
 
     // Würfeltabellen der Unterklasse (z. B. Woge der Wilden Magie) bekommen eine eigene Seite.
     const tabellen = c.klassen.filter(k => k.stufe >= 3).map(k => R.unterklasseVon(k)?.bogenTabelle).filter(Boolean);
-    const tabellenSeiten = tabellen.map(tb => `<div class="blatt anhang tabellenseite${eng('tabelle')}" data-teil="tabelle">
+    const tabellenSeiten = tabellen.map(tb => `<div class="blatt anhang tabellenseite${eng('tabelle')}" data-teil="tabelle"${schrift('tabelle')}>
       <h2>Anhang: ${esc(tb.titel)} <small>${esc(c.name)}</small></h2>
       <p>${esc(tb.einleitung)}</p>
       <table class="wtab"><thead><tr>${tb.kopf.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead>
@@ -197,7 +197,7 @@
       </div>
     <div class="bogen">
     ${bogenBlaetter}
-    <div class="blatt anhang${eng('anhang')}" data-teil="anhang">
+    <div class="blatt anhang${eng('anhang')}" data-teil="anhang"${schrift('anhang')}>
       <h2>Anhang: Regeltexte <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
         ${merkmale.map(m => artikel(`<h5>${esc(m.name)} <small>${esc(m.quelle)}</small></h5>`, md(m.text))).join('')}
@@ -205,7 +205,7 @@
       </div>
     </div>
     ${tabellenSeiten}
-    ${zauber.some(z => z.d) ? `<div class="blatt anhang zauberseite${eng('zauber')}" data-teil="zauber">
+    ${zauber.some(z => z.d) ? `<div class="blatt anhang zauberseite${eng('zauber')}" data-teil="zauber"${schrift('zauber')}>
       <h2>Anhang: Zaubertricks & Zauber <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
         ${zauber.filter(z => z.d).map((z, i, alle) => artikel(
@@ -219,14 +219,23 @@
   const artikel = (kopf, text) => `<article>${/^<p>/.test(text) ? text.replace(/^<p>[\s\S]*?<\/p>/, p => `<div class="zusammen">${kopf}${p}</div>`) : kopf + text}</article>`;
   const absatz = p => p.split('\n').every(z => /^\|.*\|$/.test(z)) ? `<table class="rtab">${p.split('\n').map((z, i) => `<tr>${z.split('|').slice(1, -1).map(x => i ? `<td>${x.trim()}</td>` : `<th>${x.trim()}</th>`).join('')}</tr>`).join('')}</table>` : `<p>${p.replace(/\n/g, ' ')}</p>`;
   // Welche Anhänge gedruckt werden; bleibt beim Neuzeichnen erhalten.
-  const druck = { 'mit-anhang': true, 'mit-zauber': true, 'mit-tabelle': true, 'eng-anhang': false, 'eng-zauber': false, 'eng-tabelle': false };
-  // „Enger setzen“: kleinere Schrift und Abstände, damit ein knapper Überlauf noch auf die Seite davor passt.
+  const druck = { 'mit-anhang': true, 'mit-zauber': true, 'mit-tabelle': true, 'eng-anhang': false, 'eng-zauber': false, 'eng-tabelle': false, 'schrift-anhang': '', 'schrift-zauber': '', 'schrift-tabelle': '' };
+  try { Object.assign(druck, JSON.parse(localStorage.getItem('dnd.druck'))); } catch { /* kaputte Einstellung: Vorgaben behalten */ }
+  // Je Anhang: Schriftgröße (leer = normal) und enge Abstände, damit ein knapper Überlauf noch auf die Seite davor passt.
   const eng = teil => druck['eng-' + teil] ? ' eng' : '';
-  const engWahl = (teil, name) => `<label class="engwahl"><input type="checkbox" id="eng-${teil}"${druck['eng-' + teil] ? ' checked' : ''}> ${name} enger setzen (spart Seiten)</label>`;
+  const GROESSEN = ['6', '6.5', '7', '7.5', '8', '', '9', '9.5', '10', '11'];
+  const schrift = teil => druck['schrift-' + teil] ? ` style="--schrift:${Number(druck['schrift-' + teil])}pt"` : '';
+  const engWahl = (teil, name) => `<label class="schriftwahl">Schrift ${name} <select id="schrift-${teil}">${GROESSEN.map(g => `<option value="${g}"${druck['schrift-' + teil] === g ? ' selected' : ''}>${g ? g.replace('.', ',') + ' pt' : 'normal'}</option>`).join('')}</select></label>` +
+    `<label class="engwahl"><input type="checkbox" id="eng-${teil}"${druck['eng-' + teil] ? ' checked' : ''}> enge Abstände</label>`;
   document.addEventListener('change', e => {
     if (!(e.target.id in druck)) return;
-    druck[e.target.id] = e.target.checked;
-    if (e.target.id.startsWith('eng-')) document.querySelectorAll(`.blatt[data-teil="${e.target.id.slice(4)}"]`).forEach(x => x.classList.toggle('eng', e.target.checked));
+    const [art, teil] = e.target.id.split('-'), wert = art === 'schrift' ? e.target.value : e.target.checked;
+    druck[e.target.id] = wert;
+    localStorage.setItem('dnd.druck', JSON.stringify(druck));
+    document.querySelectorAll(`.blatt[data-teil="${teil}"]`).forEach(x => {
+      if (art === 'eng') x.classList.toggle('eng', wert);
+      if (art === 'schrift') { if (wert) x.style.setProperty('--schrift', wert + 'pt'); else x.style.removeProperty('--schrift'); }
+    });
   });
 
   // − und + zählen die Munition herunter oder hoch.

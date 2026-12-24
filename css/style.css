@@ -258,14 +258,19 @@ fieldset.zielsicher { flex: 1 1 100%; border: 1px solid #ccc; border-radius: 6px
 fieldset.zielsicher p { flex: 1 1 100%; margin: 0; }
 .blatt.original textarea.of.materialfeld { line-height: 1.1; }
 
-/* „Enger setzen“ je Anhang: gilt am Bildschirm wie im Druck. */
+/* Je Anhang: gewählte Schriftgröße (--schrift) und enge Abstände, am Bildschirm wie im Druck. */
 .werkzeug label.engwahl { color: var(--leise); }
+.schriftwahl select { width: auto; margin-left: .3rem; }
+.blatt.anhang[style*="--schrift"] .spaltentext { font-size: var(--schrift); }
+.blatt.anhang[style*="--schrift"] .spaltentext h5 { font-size: 1.09em; }
+.blatt.anhang[style*="--schrift"] .spaltentext h4.zgrad { font-size: 1.18em; }
+.blatt.anhang.tabellenseite[style*="--schrift"] .wtab, .blatt.anhang.tabellenseite[style*="--schrift"] p { font-size: var(--schrift); }
 .blatt.anhang.eng h2 { font-size: 1rem; margin: 0 0 .15rem; }
-.blatt.anhang.eng .spaltentext { font-size: 9.8px; line-height: 1.17; column-gap: .8rem; }
+.blatt.anhang.eng .spaltentext { line-height: 1.15; column-gap: .8rem; }
 .blatt.anhang.eng .spaltentext p { margin: .1em 0; }
-.blatt.anhang.eng .spaltentext h4.zgrad { font-size: 11px; margin: .35em 0 .15em; padding-top: .15em; }
-.blatt.anhang.eng .spaltentext h5 { font-size: 10.8px; margin: .3em 0 .1em; }
+.blatt.anhang.eng .spaltentext h4.zgrad { margin: .35em 0 .15em; padding-top: .15em; }
+.blatt.anhang.eng .spaltentext h5 { margin: .3em 0 .1em; }
 .blatt.anhang.eng table.rtab { margin: .15em 0 .25em; }
 .blatt.anhang.eng table.rtab th, .blatt.anhang.eng table.rtab td { padding: 0 3px; }
-.blatt.anhang.tabellenseite.eng .wtab, .blatt.anhang.tabellenseite.eng p { font-size: 7.6pt; line-height: 1.1; }
+.blatt.anhang.tabellenseite.eng .wtab, .blatt.anhang.tabellenseite.eng p { line-height: 1.1; }
 .druckzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.2rem; flex-basis: 100%; }
