@@ -562,6 +562,27 @@
     return (!w.kriegs && ueb.includes('einfach')) || (w.kriegs && (ueb.includes('kriegs') || (ueb.includes('kriegsFinesseLeicht') && (leicht || finesse)) || (ueb.includes('kriegsLeicht') && leicht) || (ueb.includes('kriegsFern') && w.fern)));
   }
 
+  // Zauber, bei denen ein bestimmtes Würfelergebnis oder der Zustand des Ziels etwas Zusätzliches auslöst.
+  const WUERFELHINWEISE = {
+    'Explosion der Zauberei': ({ mod }) => `gewürfelte 8: +1W8 (max. ${Math.max(0, mod)})`,
+    'Chromatische Kugel': () => 'gleiche W8: springt auf weiteres Ziel (9 m)',
+    'Totenläuten': ({ anzahl }) => `verletztes Ziel: ${anzahl}W12 statt ${anzahl}W8`
+  };
+  const wuerfelHinweis = (name, werte) => Object.entries(WUERFELHINWEISE).find(([n]) => kanon(n) === name)?.[1](werte) || '';
+
+  // Schadenszaubertricks für den Bogen: Würfel nach Charakterstufe und Schadensart; ohne Schaden null.
+  function trickSchaden(z, stufe) {
+    const treffer = /1W(\d+)/.exec(z.text);
+    if (z.stufe !== 0 || !treffer || !/W\d+[^.]{0,60}schaden/i.test(z.text)) return null;
+    const anzahl = stufe >= 17 ? 4 : stufe >= 11 ? 3 : stufe >= 5 ? 2 : 1;
+    const strahlen = /mehr Strahlen/.test(z.text);
+    const rest = z.text.slice(treffer.index);
+    const art = /von einer Art deiner Wahl/.test(rest.slice(0, 80)) ? 'nach Wahl'
+      : (/^1W\d+[\s-]+([A-Za-zÄÖÜäöüß]+?)-?\s?schaden/.exec(rest) || [])[1]
+      || (/(psychisch|gleißend|nekrotisch)e[nr]? Schaden/i.exec(z.text) || [])[1]?.replace(/^./, x => x.toUpperCase()) || '';
+    return { anzahl, strahlen: strahlen ? anzahl : 0, schaden: `${strahlen ? 1 : anzahl}W${treffer[1]} ${art}`.trim() };
+  }
+
   function berechne(c) {
     const att = attribute(c);
     const stufe = gesamtstufe(c);
@@ -656,7 +677,7 @@
       !geuebt && 'keine Übung: Nachteil bei STÄ/GES-Würfen, kein Zaubern'].filter(Boolean).join('; ');
   }
 
-  window.R = { ruestungsHinweis, paketInhalt, BUENDEL, bezeichnung,
+  window.R = { trickSchaden, wuerfelHinweis, ruestungsHinweis, paketInhalt, BUENDEL, bezeichnung,
     DB, buildDB, herkunftstalente, talentOptionen, kanon, klasse, spezies, hintergrund, gesamtstufe, uebungsbonus, mod, vz, uniq, ASI_STUFEN, stilPlaetze, talentListe,
     attribute, boostErlaubt, fertigkeitsquellen, geuebteFertigkeiten, expertisePlaetze, werkzeuge, ruestungsuebungen, sprachen, inventar, geld, preis,
     startStufenGeld, trefferpunkte, zauberInfo, zauberliste, immerVorbereitet, plaetze, alleZauber, maxGrad, alleListen, merkmale, berechne,

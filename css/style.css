@@ -256,3 +256,4 @@ h5.buch { margin: .7rem 0 .3rem; border-bottom: 1px solid #c9bfa8; }
 }
 fieldset.zielsicher { flex: 1 1 100%; border: 1px solid #ccc; border-radius: 6px; display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 fieldset.zielsicher p { flex: 1 1 100%; margin: 0; }
+.blatt.original textarea.of.hinweisfeld { line-height: 1.1; }
