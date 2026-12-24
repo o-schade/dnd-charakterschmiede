@@ -310,3 +310,8 @@ fieldset.zielsicher p { flex: 1 1 100%; margin: 0; }
 .kartenblatt::before, .kartenblatt::after { content: ''; position: absolute; border: 0 dashed #999; }
 .kartenblatt::before { left: 50%; top: 0; bottom: 0; border-left-width: 1px; }
 .kartenblatt::after { top: 50%; left: 0; right: 0; border-top-width: 1px; }
+/* Anhänge bringen ihren Rand selbst mit, auf jeder Seite; so sehen sie mit „Ränder: Standard“ und „Keine“ gleich aus. */
+@media print {
+  @page anhangblatt { margin: 0; }
+  .bogen > .blatt.anhang { page: anhangblatt; box-sizing: border-box; padding: 8mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+}
