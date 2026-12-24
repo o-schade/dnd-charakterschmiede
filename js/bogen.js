@@ -193,6 +193,7 @@
         </fieldset>` : ''}
         ${tabellen.length ? `<div class="druckzeile"><label><input type="checkbox" id="mit-tabelle"${druck['mit-tabelle'] ? ' checked' : ''}> ${tabellen.map(tb => esc(tb.titel)).join(' · ')}: Tabelle drucken</label>${engWahl('tabelle', tabellen.length > 1 ? 'Tabellen' : 'Tabelle')}</div>` : ''}
         <p class="klein">Jedes Feld kannst du direkt überschreiben. Geänderte Felder sind farbig markiert und bleiben erhalten, auch wenn sich der Charakter ändert.</p>
+        ${window.Karten.bedienung(c, b)}
         ${alleOffen.length ? `<p class="hinweis">Noch offen: ${alleOffen.map(esc).join(' · ')}</p>` : ''}
       </div>
     <div class="bogen">
@@ -213,6 +214,7 @@
           `<h5>${esc(z.name)} <small>${esc(z.d.kopf)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>`, md(z.d.text))).join('')}
       </div>
     </div>` : ''}
+    <div class="kartenblaetter"></div>
     </div>`;
   }
   // Überschrift und erster Absatz bleiben zusammen; auch sonst wird kein Absatz über Spalten oder Seiten geteilt.
@@ -260,6 +262,7 @@
 
   // Lange Texte so weit verkleinern, dass sie in ihr Feld auf dem Bogen passen.
   function anpassen(wurzel) {
+    window.Karten.baue(wurzel);
     wurzel.querySelectorAll('.original input.of').forEach(el => {
       el.style.fontSize = '';
       let groesse = parseFloat(getComputedStyle(el).fontSize);
