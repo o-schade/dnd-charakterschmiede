@@ -85,7 +85,7 @@
         const rettung = /(\S+)rettungswurf/i.exec(z.text);
         const hinweis = R.wuerfelHinweis(z.name, { mod: sw?.mod || 0, anzahl: s.anzahl });
         return { name: z.name, angriff: !sw ? '' : rettung ? 'SG ' + sw.sg : R.vz(sw.angriff), schaden: s.schaden,
-          notiz: [hinweis, s.strahlen > 1 ? `${s.strahlen} Strahlen` : '', rettung ? rettung[1] + 'rettungswurf' : z.reichweite].filter(Boolean).join(' · ') };
+          notiz: [hinweis, s.strahlen > 1 ? `${s.strahlen} Strahlen` : '', rettung ? rettung[1] + 'rettungswurf' : 'Reichweite ' + z.reichweite.replace(/ Meter$/, ' m')].filter(Boolean).join(' · ') };
       }).filter(Boolean);
       // Selbst angehakte Zeilen stehen direkt nach den Waffen, damit sie bei wenig Platz nicht zuerst wegfallen.
       alleAngriffe = [...b.angriffe.filter(x => x.name !== 'Waffenloser Schlag'),
@@ -127,7 +127,7 @@
         if (!z) return e(`sx${j}`, '', 484, y - 4, 138, 17, 'winzig');
         const quelle = z.immer ? `stets (${z.quelle})` : z.quelle;
         const hinweis = R.wuerfelHinweis(z.name, { mod: b.zauberwerte[0]?.mod || 0, anzahl: R.trickSchaden(z.d || {}, b.stufe)?.anzahl || 1 });
-        return hinweis ? t('zn-' + z.name, hinweis, 484, y - 16, 138, 28, 'winzig hinweisfeld') : e('zn-' + z.name, quelle, 484, y - 4, 138, 17, 'winzig');
+        return e('zn-' + z.name, hinweis || quelle, 484, y - 4, 138, 17, 'winzig');
       };
       const zauberZeilen = n => Array.from({ length: 30 }, (_, i) => {
         const j = n * 30 + i, z = zauber[j], d = z?.d, y = 294 + i * 30.93;

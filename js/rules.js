@@ -564,9 +564,9 @@
 
   // Zauber, bei denen ein bestimmtes Würfelergebnis oder der Zustand des Ziels etwas Zusätzliches auslöst.
   const WUERFELHINWEISE = {
-    'Explosion der Zauberei': ({ mod }) => `gewürfelte 8: +1W8 (max. ${Math.max(0, mod)})`,
-    'Chromatische Kugel': () => 'gleiche W8: springt auf weiteres Ziel (9 m)',
-    'Totenläuten': ({ anzahl }) => `verletztes Ziel: ${anzahl}W12 statt ${anzahl}W8`
+    'Explosion der Zauberei': ({ mod }) => `Bei einer 8: noch 1W8 dazu (bis ${Math.max(0, mod)}×)`,
+    'Chromatische Kugel': () => 'Gleiche W8: springt weiter (9 m)',
+    'Totenläuten': ({ anzahl }) => `Ziel verletzt: ${anzahl}W12 statt ${anzahl}W8`
   };
   const wuerfelHinweis = (name, werte) => Object.entries(WUERFELHINWEISE).find(([n]) => kanon(n) === name)?.[1](werte) || '';
 
