@@ -51,7 +51,7 @@
     spezies: { id: 'mensch', option: '', groesse: '', zauberAttr: '', skill: '', skill2: '', werkzeug: '', trick: '', talent: '' },
     boost: { werte: {}, frei: false }, entfernt: {},
     werte: { methode: 'standard', pool: [15, 14, 13, 12, 10, 8], wurfDetails: [], zuweisung: {} },
-    talentWahl: {}, sprachen: [], tp: { modus: 'fix', wuerfe: {} },
+    talentWahl: {}, sprachen: [], zielsicher: [], tp: { modus: 'fix', wuerfe: {} },
     ausruestung: { klasse: 0, hintergrund: 'paket' }, kauf: [],
     stufenGeld: { aktiv: false, w10: '' }, bogen: {}
   });

@@ -483,7 +483,6 @@
 
   function angriffe(c, att, inv) {
     const pb = uebungsbonus(gesamtstufe(c));
-    const ueb = ruestungsuebungen(c).waffen;
     const stile = talentListe(c).map(t => t.name);
     const mo = c.klassen.find(k => k.id === 'moench');
     const kampfkunst = mo ? klasse('moench').werte['Kampfkünste'][mo.stufe - 1] : null;
@@ -491,7 +490,7 @@
     const zeilen = uniq(inv.items.map(i => i.name)).map(n => DB.gegenstandMap.get(n)).filter(g => g?.waffe).map(g => {
       const w = g.waffe, p = w.eigenschaften;
       const leicht = p.includes('Leicht'), finesse = p.includes('Finesse');
-      const geuebt = (!w.kriegs && ueb.includes('einfach')) || (w.kriegs && (ueb.includes('kriegs') || (ueb.includes('kriegsFinesseLeicht') && (leicht || finesse)) || (ueb.includes('kriegsLeicht') && leicht) || (ueb.includes('kriegsFern') && w.fern)));
+      const geuebt = waffeGeuebt(c, w);
       const moenchswaffe = mo && !w.fern && (!w.kriegs || leicht);
       let a = w.fern ? mod(att.dex) : mod(att.str);
       if (finesse || moenchswaffe) a = Math.max(mod(att.str), mod(att.dex));
@@ -519,6 +518,48 @@
       zeilen.push({ name: a.name, angriff: vz(m + pb), schaden: `${wuerfel}${m ? ' ' + vz(m) : ''} ${a.art}`, notiz: a.notiz });
     });
     return zeilen;
+  }
+
+  // Zielsicherer Schlag: Angriff mit einer geübten Waffe, aber mit dem Attribut zum Zauberwirken.
+  // Liefert je Waffe die fertige Zeile; ohne den Zaubertrick nichts. Bei mehreren Quellen zählt das beste Attribut.
+  function zielsichererSchlag(c, att, inv) {
+    const name = kanon('Zielsicherer Schlag');
+    const hat = liste => [].concat(liste || []).some(n => n && kanon(n) === name);
+    if (!hat(alleZauber(c).map(z => z.name))) return [];
+    const attrs = [];
+    c.klassen.forEach(k => {
+      const w = k.wahlen;
+      if (hat(w.tricks) || hat(w.kriegerTricks) || hat(w.entdeckungen)) attrs.push(zauberDef(k)?.attr);
+      if (hat(w.buchTricks)) attrs.push('cha');
+    });
+    const sp = spezies(c);
+    if (sp?.trickWahl && hat(c.spezies.trick || sp.trickStandard)) attrs.push(sp.zauberFest || c.spezies.zauberAttr);
+    talentListe(c).filter(t => t.name === 'Eingeweihter der Magie').forEach(t => { const w = c.talentWahl[t.key] || {}; if (hat(w.tricks)) attrs.push(w.attr); });
+    talentDetails(c).forEach(({ def, w }) => { if (hat(def.zauber) || hat(w.trick) || hat(w.auswahl)) attrs.push(def.attrFest || w.attr); });
+    const attr = attrs.filter(Boolean).sort((a, b) => mod(att[b]) - mod(att[a]))[0];
+    if (!attr) return [];
+    const stufe = gesamtstufe(c), pb = uebungsbonus(stufe), m = mod(att[attr]);
+    const extra = stufe >= 17 ? 3 : stufe >= 11 ? 2 : stufe >= 5 ? 1 : 0;
+    const stile = talentListe(c).map(t => t.name);
+    const meister = c.klassen.flatMap(k => k.wahlen.meisterschaft || []);
+    const mo = c.klassen.find(k => k.id === 'moench');
+    return uniq(inv.items.map(i => i.name)).map(n => DB.gegenstandMap.get(n)).filter(g => g?.waffe && waffeGeuebt(c, g.waffe)).map(g => {
+      const w = g.waffe;
+      let wuerfel = w.schaden;
+      const kk = mo && !w.fern && (!w.kriegs || w.eigenschaften.includes('Leicht')) ? klasse('moench').werte['Kampfkünste'][mo.stufe - 1] : null;
+      if (kk && /^1W(\d+)$/.test(wuerfel) && +wuerfel.slice(2) < +kk.slice(2)) wuerfel = kk;
+      return {
+        waffe: g.name, name: `Zielsicherer Schlag (${g.name})`, angriff: vz(m + pb + (w.fern && stile.includes('Bogenschießen') ? 2 : 0)),
+        schaden: `${wuerfel}${m ? ' ' + vz(m) : ''} ${w.art}${extra ? ` +${extra}W6 gleißend` : ''}`,
+        notiz: [`${w.art} oder gleißend`, meister.includes(g.name) ? 'Meisterschaft: ' + w.beherrschung : ''].filter(Boolean).join(' · ')
+      };
+    });
+  }
+
+  function waffeGeuebt(c, w) {
+    const ueb = ruestungsuebungen(c).waffen, p = w.eigenschaften;
+    const leicht = p.includes('Leicht'), finesse = p.includes('Finesse');
+    return (!w.kriegs && ueb.includes('einfach')) || (w.kriegs && (ueb.includes('kriegs') || (ueb.includes('kriegsFinesseLeicht') && (leicht || finesse)) || (ueb.includes('kriegsLeicht') && leicht) || (ueb.includes('kriegsFern') && w.fern)));
   }
 
   function berechne(c) {
@@ -553,7 +594,7 @@
     return {
       att, stufe, pb, inv, aus, fertigkeiten, rettung, talente, init, tp,
       passiv: 10 + fertigkeiten.find(f => f.name === 'Wahrnehmung').wert,
-      angriffe: angriffe(c, att, inv), zauberwerte, plaetze: plaetze(c), zauber: alleZauber(c),
+      angriffe: angriffe(c, att, inv), zielsicher: zielsichererSchlag(c, att, inv), zauberwerte, plaetze: plaetze(c), zauber: alleZauber(c),
       werkzeuge: werkzeuge(c), uebungen: ruestungsuebungen(c), sprachen: sprachen(c)
     };
   }
