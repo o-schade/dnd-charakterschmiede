@@ -207,7 +207,10 @@ table.rtab th { font-size: inherit; text-transform: none; }
 @media screen { .blatt.tabellenseite { margin-top: 3rem; } }
 @media print {
   .bogen > .blatt.tabellenseite { break-before: page; page-break-before: always; }
-  .wtab { font-size: 10pt; }
+  .wtab { font-size: 8.6pt; line-height: 1.2; }
+  .wtab td { padding-top: 0; padding-bottom: 0; }
+  .tabellenseite h3 { margin: 0 0 .2rem; }
+  .tabellenseite p { font-size: 8.6pt; margin: .1rem 0; }
   .wtab tr { break-inside: avoid; }
 }
 

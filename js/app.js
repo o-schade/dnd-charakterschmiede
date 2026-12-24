@@ -59,6 +59,8 @@
   const normalisiere = c => {
     const d = neu(), out = Object.assign(d, c);
     for (const k of ['hintergrund', 'spezies', 'boost', 'werte', 'tp', 'ausruestung', 'stufenGeld']) out[k] = Object.assign(neu()[k], c[k]);
+    // Unterklassen, die in neueren Buchpaketen anders heißen.
+    out.klassen?.forEach(k => { if (k.unterklasse === 'Abweichende Zauberei') k.unterklasse = 'Aberrante Zauberei'; });
     // Ältere Speicherstände: „+2/+1“ als zwei Felder bzw. „+1/+1/+1“ als Modus.
     if (out.boost.modus) {
       const b = out.boost, att = R.hintergrund(out)?.attribute || [];
