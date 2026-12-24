@@ -100,7 +100,9 @@ details.erkl summary { cursor: pointer; font-weight: 600; }
 .feld { min-width: 0; }
 
 @media print {
-  @page { size: A4; margin: 8mm; }
+  /* Nur ein Seitenformat für alle Blätter: Wechselnde Formate und Ränder können in Chrome leere Seiten erzeugen. */
+  @page { size: A4; margin: 0; }
+  main:not(:has(.bogen)) { padding: 8mm !important; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   body { background: #fff; }
   .nichtdrucken, .hinweis, .weiter { display: none !important; }
   main { max-width: none; padding: 0; }
@@ -175,10 +177,9 @@ table.rtab th, table.rtab td { border: 1px solid #999; padding: 1px 4px; text-al
 table.rtab th { font-size: inherit; text-transform: none; }
 /* Der Originalbogen füllt das Blatt ohne Rand (A4 oder Letter); die übrigen Seiten behalten ihren Rand. */
 @media print {
-  @page bogenblatt { margin: 0; }
   /* Manche Telefone messen 100vh am Bildschirm statt am Blatt. Darum zusätzlich an der Blattbreite begrenzen (A4). */
   .bogen { container-type: inline-size; }
-  .bogen > .blatt.original, .bogen > .blatt.original:first-child { page: bogenblatt; width: 100%; height: min(100vh, 140.8cqw); aspect-ratio: auto; margin: 0; overflow: hidden; break-inside: avoid; }
+  .bogen > .blatt.original, .bogen > .blatt.original:first-child { width: 100%; height: min(100vh, 140.8cqw); aspect-ratio: auto; margin: 0; overflow: hidden; break-inside: avoid; }
 }
 @media print { body:has(#mit-zauber:not(:checked)) .bogen > .blatt:has(+ .zauberseite) { break-after: auto; page-break-after: auto; } }
 /* Häkchen und Beschriftung bleiben beim Umbrechen zusammen. */
@@ -298,9 +299,8 @@ fieldset.zielsicher p { flex: 1 1 100%; margin: 0; }
 .zk-text th, .zk-text td { border: 1px solid #777; padding: 0 1mm; text-align: left; vertical-align: top; }
 .zk-fuss { display: flex; justify-content: space-between; gap: 2mm; border-top: 1px solid #000; padding-top: .5mm; font: 6.5pt Arial, Helvetica, sans-serif; }
 @media print {
-  @page kartenblatt { size: A4; margin: 0; }
   .kartenblaetter { overflow: visible; }
-  .kartenblatt { page: kartenblatt; margin: 0; break-inside: avoid; break-after: page; }
+  .kartenblatt { margin: 0; break-inside: avoid; break-after: page; }
   .kartenblatt:last-child { break-after: auto; }
 }
 .kartenblaetter:empty { display: none; }
@@ -312,6 +312,5 @@ fieldset.zielsicher p { flex: 1 1 100%; margin: 0; }
 .kartenblatt::after { top: 50%; left: 0; right: 0; border-top-width: 1px; }
 /* Anhänge bringen ihren Rand selbst mit, auf jeder Seite; so sehen sie mit „Ränder: Standard“ und „Keine“ gleich aus. */
 @media print {
-  @page anhangblatt { margin: 0; }
-  .bogen > .blatt.anhang { page: anhangblatt; box-sizing: border-box; padding: 8mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .bogen > .blatt.anhang { box-sizing: border-box; padding: 8mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 }
