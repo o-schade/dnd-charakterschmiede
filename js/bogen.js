@@ -51,6 +51,7 @@
     // oder sonst der eigenen Vorlage aus vorlage.js.
     const bilder = window.BOGENBILDER || window.BOGENVORLAGE;
     // Alle Maße beziehen sich auf eine 960 × 1232 große Seite.
+    let alleAngriffe = [];
     const original = () => {
       const ort = (x, y, w, h) => `left:${(x / 9.6).toFixed(2)}%;top:${(y / 12.32).toFixed(2)}%;width:${(w / 9.6).toFixed(2)}%;height:${(h / 12.32).toFixed(2)}%`;
       const geaendert = key => c.bogen[key] != null ? ' geaendert' : '';
@@ -78,11 +79,13 @@
 
       // Waffen und Schadenszaubertricks: sechs Zeilen wie auf der Vorlage.
       const sw = b.zauberwerte[0];
-      const tricks = b.zauber.map(z => DB.zauberMap.get(z.name)).filter(z => z && z.stufe === 0 && /W\d+[^.]{0,30}schaden/i.test(z.text)).map(z => {
+      const tricks = b.zauber.map(z => DB.zauberMap.get(z.name)).filter(z => z && z.stufe === 0 && z.name !== R.kanon('Zielsicherer Schlag') && /W\d+[^.]{0,30}schaden/i.test(z.text)).map(z => {
         const rettung = /(\S+)rettungswurf/i.exec(z.text);
         return { name: z.name, angriff: !sw ? '' : rettung ? 'SG ' + sw.sg : R.vz(sw.angriff), schaden: (/(\d+W\d+)[\s-]+([A-Za-zÄÖÜäöü]+?)-?\s?schaden/.exec(z.text) || []).slice(1).join(' '), notiz: rettung ? rettung[1] + 'rettungswurf' : z.reichweite };
       });
-      const alleAngriffe = [...b.angriffe.filter(x => x.name !== 'Waffenloser Schlag'), ...tricks, ...b.angriffe.filter(x => x.name === 'Waffenloser Schlag')];
+      // Selbst angehakte Zeilen stehen direkt nach den Waffen, damit sie bei wenig Platz nicht zuerst wegfallen.
+      alleAngriffe = [...b.angriffe.filter(x => x.name !== 'Waffenloser Schlag'),
+        ...b.zielsicher.filter(x => (c.zielsicher || []).includes(x.waffe)), ...tricks, ...b.angriffe.filter(x => x.name === 'Waffenloser Schlag')];
       const angriffFelder = [0, 1, 2, 3, 4, 5].map(i => {
         const a = alleAngriffe[i] || {}, y = 317 + i * 31;
         return e(`atk${i}n`, a.name || '', 362, y, 168, 20) + e(`atk${i}a`, a.angriff || '', 535, y, 70, 20, 'mitte') +
@@ -160,6 +163,7 @@
       <tbody>${tb.zeilen.map(z => `<tr>${z.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
 
     const alleOffen = Object.values(offen).flat();
+    const bogenBlaetter = original();
     return `<div class="werkzeug nichtdrucken">
         <button class="primaer" data-act="drucken">${window.claude?.use ? 'Druckdatei speichern' : 'Drucken / als PDF speichern'}</button>
         ${window.claude?.use ? '<p class="klein">Öffne die gespeicherte Datei in deinem Browser und drucke sie dort.</p>' : ''}
@@ -167,12 +171,16 @@
         <button data-act="bogen-reset">Manuelle Änderungen zurücksetzen</button>
         <label><input type="checkbox" id="mit-anhang"${druck['mit-anhang'] ? ' checked' : ''}> Anhang mit Regeltexten drucken</label>
         ${zauber.some(z => z.d) ? `<label><input type="checkbox" id="mit-zauber"${druck['mit-zauber'] ? ' checked' : ''}> Zauberbeschreibungen drucken</label>` : ''}
+        ${b.zielsicher.length ? `<fieldset class="zielsicher"><legend>Zielsicherer Schlag als eigene Angriffszeile</legend>
+          ${b.zielsicher.map(x => `<label><input type="checkbox" data-list="zielsicher" value="${esc(x.waffe)}"${(c.zielsicher || []).includes(x.waffe) ? ' checked' : ''}> mit ${esc(x.waffe)} (${x.angriff}, ${esc(x.schaden)})</label>`).join('')}
+          ${alleAngriffe.length > 6 ? `<p class="hinweis">Der Bogen hat nur sechs Zeilen. Nicht mehr darauf: ${alleAngriffe.slice(6).map(x => esc(x.name)).join(', ')}.</p>` : ''}
+        </fieldset>` : ''}
         ${tabellen.length ? `<label><input type="checkbox" id="mit-tabelle"${druck['mit-tabelle'] ? ' checked' : ''}> ${tabellen.map(tb => esc(tb.titel)).join(' · ')}: Tabelle drucken</label>` : ''}
         <p class="klein">Jedes Feld kannst du direkt überschreiben. Geänderte Felder sind farbig markiert und bleiben erhalten, auch wenn sich der Charakter ändert.</p>
         ${alleOffen.length ? `<p class="hinweis">Noch offen: ${alleOffen.map(esc).join(' · ')}</p>` : ''}
       </div>
     <div class="bogen">
-    ${original()}
+    ${bogenBlaetter}
     <div class="blatt anhang">
       <h2>Anhang: Regeltexte <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">

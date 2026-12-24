@@ -254,3 +254,5 @@ h5.buch { margin: .7rem 0 .3rem; border-bottom: 1px solid #c9bfa8; }
   .werkzeug button { margin-bottom: .35rem; }
   .werkzeug .primaer { width: 100%; }
 }
+fieldset.zielsicher { flex: 1 1 100%; border: 1px solid #ccc; border-radius: 6px; display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+fieldset.zielsicher p { flex: 1 1 100%; margin: 0; }
