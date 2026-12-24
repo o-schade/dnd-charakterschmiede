@@ -674,18 +674,20 @@
   }
 
   // ---------- Schritt: Details ----------
-  const namensWahl = { herkunft: '', geschlecht: '', umfang: 'beide' };
+  const namensWahl = { an: false, herkunft: '', geschlecht: '', umfang: 'beide' };
   function namensWuerfel() {
     const liste = (id, label, werte) => feld(label, `<select id="name-${id}">${werte.map(([v, l]) => option(v, l, namensWahl[id])).join('')}</select>`);
-    return `<div class="zeile namen">
+    const haken = `<p><label><input type="checkbox" id="name-an"${namensWahl.an ? ' checked' : ''}> Ich möchte einen zufälligen Namen</label></p>`;
+    if (!namensWahl.an) return haken;
+    return haken + `<div class="zeile namen">
       ${liste('herkunft', 'Herkunft', [['', `Passend zur Spezies (${R.spezies(c)?.name || 'Mensch'})`], ...window.NAMEN.herkuenfte])}
       ${liste('geschlecht', 'Geschlecht', [['', 'Egal'], ['m', 'Männlich'], ['w', 'Weiblich']])}
       ${liste('umfang', 'Umfang', [['beide', 'Vor- und Nachname'], ['vor', 'Nur Vorname']])}
       <button data-act="name-zufall">Zufälliger Name</button></div>`;
   }
   function sDetails() {
-    return karte('Über deinen Charakter', `<div class="zeile">${feld('Name', eingabe('name'))}${feld('Spielername', eingabe('spieler'))}${feld('Gesinnung', select('gesinnung', C.GESINNUNGEN))}</div>
-      ${namensWuerfel()}
+    return karte('Über deinen Charakter', `${namensWuerfel()}
+      <div class="zeile">${feld('Name', eingabe('name'))}${feld('Spielername', eingabe('spieler'))}${feld('Gesinnung', select('gesinnung', C.GESINNUNGEN))}</div>
       <div class="zeile">${feld('Alter', eingabe('alter'))}${feld('Körpergröße', eingabe('groesseText'))}${feld('Gewicht', eingabe('gewicht'))}${feld('Erfahrungspunkte', eingabe('ep'))}</div>
       ${feld('Aussehen', `<textarea data-bind="aussehen" id="f-aussehen" rows="4">${esc(c.aussehen)}</textarea>`)}
       ${feld('Persönlichkeit und Hintergrundgeschichte', `<textarea data-bind="geschichte" id="f-geschichte" rows="8">${esc(c.geschichte)}</textarea>`)}`);
@@ -931,6 +933,7 @@
     if (el.id === 'zufall-unterklasse') { zufall.unterklasse = el.value; return; }
     if (el.id === 'zufall-spezies') { zufall.spezies = el.value; return; }
     if (el.id === 'zufall-stufe') { zufall.stufe = +el.value; render(); return; }
+    if (el.id === 'name-an') { namensWahl.an = el.checked; render(); return; }
     if (el.id.startsWith('name-')) { namensWahl[el.id.slice(5)] = el.value; return; }
     if (d.datei) { dateiLesen(el); return; }
     if (d.filter) { if ((filter[d.filter] || '') !== el.value) { filter[d.filter] = el.value; render(); } return; }
