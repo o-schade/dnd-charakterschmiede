@@ -79,10 +79,14 @@
 
       // Waffen und Schadenszaubertricks: sechs Zeilen wie auf der Vorlage.
       const sw = b.zauberwerte[0];
-      const tricks = b.zauber.map(z => DB.zauberMap.get(z.name)).filter(z => z && z.stufe === 0 && z.name !== R.kanon('Zielsicherer Schlag') && /W\d+[^.]{0,30}schaden/i.test(z.text)).map(z => {
+      const tricks = b.zauber.map(z => DB.zauberMap.get(z.name)).filter(z => z && z.name !== R.kanon('Zielsicherer Schlag')).map(z => {
+        const s = R.trickSchaden(z, b.stufe);
+        if (!s) return null;
         const rettung = /(\S+)rettungswurf/i.exec(z.text);
-        return { name: z.name, angriff: !sw ? '' : rettung ? 'SG ' + sw.sg : R.vz(sw.angriff), schaden: (/(\d+W\d+)[\s-]+([A-Za-zÄÖÜäöü]+?)-?\s?schaden/.exec(z.text) || []).slice(1).join(' '), notiz: rettung ? rettung[1] + 'rettungswurf' : z.reichweite };
-      });
+        const hinweis = R.wuerfelHinweis(z.name, { mod: sw?.mod || 0, anzahl: s.anzahl });
+        return { name: z.name, angriff: !sw ? '' : rettung ? 'SG ' + sw.sg : R.vz(sw.angriff), schaden: s.schaden,
+          notiz: [hinweis, s.strahlen > 1 ? `${s.strahlen} Strahlen` : '', rettung ? rettung[1] + 'rettungswurf' : z.reichweite].filter(Boolean).join(' · ') };
+      }).filter(Boolean);
       // Selbst angehakte Zeilen stehen direkt nach den Waffen, damit sie bei wenig Platz nicht zuerst wegfallen.
       alleAngriffe = [...b.angriffe.filter(x => x.name !== 'Waffenloser Schlag'),
         ...b.zielsicher.filter(x => (c.zielsicher || []).includes(x.waffe)), ...tricks, ...b.angriffe.filter(x => x.name === 'Waffenloser Schlag')];
@@ -118,13 +122,20 @@
       // Seite 2: Zauber und alles Weitere. Passen nicht alle Zauber auf eine Seite, folgt eine weitere.
       const seiten = Math.max(1, Math.ceil(zauber.length / 30));
       const verbinde = f => b.zauberwerte.map(f).join(' / ');
+      // Notizspalte der Zauberliste: Herkunft des Zaubers, bei Würfel-Besonderheiten auch der Hinweis dazu.
+      const notizFeld = (z, j, y) => {
+        if (!z) return e(`sx${j}`, '', 484, y - 4, 138, 17, 'winzig');
+        const quelle = z.immer ? `stets (${z.quelle})` : z.quelle;
+        const hinweis = R.wuerfelHinweis(z.name, { mod: b.zauberwerte[0]?.mod || 0, anzahl: R.trickSchaden(z.d || {}, b.stufe)?.anzahl || 1 });
+        return hinweis ? t('zn-' + z.name, hinweis, 484, y - 16, 138, 28, 'winzig hinweisfeld') : e('zn-' + z.name, quelle, 484, y - 4, 138, 17, 'winzig');
+      };
       const zauberZeilen = n => Array.from({ length: 30 }, (_, i) => {
         const j = n * 30 + i, z = zauber[j], d = z?.d, y = 294 + i * 30.93;
         const neuerGrad = z && i > 0 && (d?.stufe ?? 0) !== (zauber[j - 1]?.d?.stufe ?? 0);
         return (neuerGrad ? `<i class="gradlinie" style="${ort(28, y - 18.5, 594, 0)}"></i>` : '') + e(`sg${j}`, z ? d?.stufe || 'ZT' : '', 28, y - 4, 32, 17, 'mitte klein') + e(`sn${j}`, z?.name || '', 68, y - 4, 172, 17, 'klein') +
           e(`sz${j}`, (d?.zeit || '').replace(/(,| oder ).*$/, ''), 245, y - 4, 50, 17, 'winzig') + e(`sr${j}`, d?.reichweite || '', 300, y - 4, 66, 17, 'winzig') +
           k(`sk${j}`, !!d?.konz, 385, y, 'Konzentration') + k(`sri${j}`, !!d?.ritual, 420, y, 'Ritual') + k(`sm${j}`, /\bM\b/.test(d?.komponenten || ''), 455, y, 'Material') +
-          (z ? e('zn-' + z.name, z.immer ? `stets (${z.quelle})` : z.quelle, 484, y - 4, 138, 17, 'winzig') : e(`sx${j}`, '', 484, y - 4, 138, 17, 'winzig'));
+          notizFeld(z, j, y);
       }).join('');
       const platzOrte = [[288, 145, [321, 335, 350, 366]], [288, 167, [321, 335, 350]], [288, 189, [321, 335, 350]], [424, 145, [459, 474, 489]], [424, 167, [459, 474, 489]], [424, 189, [465, 480]], [551, 145, [585, 600]], [551, 167, [586]], [551, 189, [586]]];
       const plaetzeFelder = platzOrte.map(([x, y, rauten], g) => {
