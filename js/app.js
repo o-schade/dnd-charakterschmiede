@@ -45,7 +45,7 @@
   const talentOption = t => [t.name, t.kat === 'DARK' ? `${t.name} (Dunkle Gabe)` : t.kat === 'MARK' ? `${t.name} (Drachenmal)` : t.name, false, buch(t)];
 
   const neu = () => ({
-    id: 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: '', spieler: '', gesinnung: '', alter: '', groesseText: '', gewicht: '', aussehen: '', geschichte: '', ep: '',
+    id: 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: '', gesinnung: '', alter: '', groesseText: '', gewicht: '', aussehen: '', geschichte: '', ep: '',
     klassen: [{ id: 'kaempfer', stufe: 1, unterklasse: '', wahlen: {} }],
     hintergrund: { id: 'soldat', name: '', attribute: [], talent: '', skills: [], werkzeug: '', paket: [] },
     spezies: { id: 'mensch', option: '', groesse: '', zauberAttr: '', skill: '', skill2: '', werkzeug: '', trick: '', talent: '' },
@@ -687,7 +687,7 @@
   }
   function sDetails() {
     return karte('Über deinen Charakter', `${namensWuerfel()}
-      <div class="zeile">${feld('Name', eingabe('name'))}${feld('Spielername', eingabe('spieler'))}${feld('Gesinnung', select('gesinnung', C.GESINNUNGEN))}</div>
+      <div class="zeile">${feld('Name', eingabe('name'))}${feld('Gesinnung', select('gesinnung', C.GESINNUNGEN))}</div>
       <div class="zeile">${feld('Alter', eingabe('alter'))}${feld('Körpergröße', eingabe('groesseText'))}${feld('Gewicht', eingabe('gewicht'))}${feld('Erfahrungspunkte', eingabe('ep'))}</div>
       ${feld('Aussehen', `<textarea data-bind="aussehen" id="f-aussehen" rows="4">${esc(c.aussehen)}</textarea>`)}
       ${feld('Persönlichkeit und Hintergrundgeschichte', `<textarea data-bind="geschichte" id="f-geschichte" rows="8">${esc(c.geschichte)}</textarea>`)}`);
