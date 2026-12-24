@@ -122,12 +122,16 @@
       // Seite 2: Zauber und alles Weitere. Passen nicht alle Zauber auf eine Seite, folgt eine weitere.
       const seiten = Math.max(1, Math.ceil(zauber.length / 30));
       const verbinde = f => b.zauberwerte.map(f).join(' / ');
-      // Notizspalte der Zauberliste: Herkunft des Zaubers, bei Würfel-Besonderheiten auch der Hinweis dazu.
+      // Notizspalte der Zauberliste: Materialkomponente und Würfel-Besonderheit; sonst die Herkunft des Zaubers.
       const notizFeld = (z, j, y) => {
         if (!z) return e(`sx${j}`, '', 484, y - 4, 138, 17, 'winzig');
         const quelle = z.immer ? `stets (${z.quelle})` : z.quelle;
         const hinweis = R.wuerfelHinweis(z.name, { mod: b.zauberwerte[0]?.mod || 0, anzahl: R.trickSchaden(z.d || {}, b.stufe)?.anzahl || 1 });
-        return e('zn-' + z.name, hinweis || quelle, 484, y - 4, 138, 17, 'winzig');
+        const material = materialKurz(z.d?.komponenten);
+        const text = [hinweis, material && 'M: ' + material].filter(Boolean).join(' · ') || quelle;
+        if (text.length <= 36) return e('zn-' + z.name, text, 484, y - 4, 138, 17, 'winzig');
+        // Längere Angaben brechen um und werden so weit verkleinert, dass sie in die Zeile passen.
+        return t('zn-' + z.name, text, 484, y - 16, 138, 28, 'winzig materialfeld').replace('<textarea ', '<textarea data-groesse="0.95" data-min="0.45" ');
       };
       const zauberZeilen = n => Array.from({ length: 30 }, (_, i) => {
         const j = n * 30 + i, z = zauber[j], d = z?.d, y = 294 + i * 30.93;
@@ -229,6 +233,14 @@
 
   const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split(/\n{2,}/).map(absatz).join('');
 
+  // „M (ein Diamant im Wert von mindestens 50 GM, den der Zauber verbraucht)“ → „ein Diamant (≥ 50 GM), wird verbraucht“.
+  const materialKurz = komponenten => (/\bM ?\((.*)\)/.exec(komponenten || '')?.[1] || '')
+    .replace(/([a-zäöü])(?=[A-ZÄÖÜ])/g, '$1-') // beim Einlesen verlorene Bindestriche („FledermausGuano“)
+    .replace(/,(?= im Wert von)/g, '')
+    .replace(/ im Wert von (?:jeweils )?mindestens ([\d.]+\+? ?(?:GM|SM|KM))/g, ' (≥ $1)')
+    .replace(/ im Wert von ([\d.]+\+? ?(?:GM|SM|KM))/g, ' ($1)')
+    .replace(/(,| –)? ?(den|die|das) der Zauber (jeweils )?verbraucht/g, ', wird verbraucht');
+
   // Lange Texte so weit verkleinern, dass sie in ihr Feld auf dem Bogen passen.
   function anpassen(wurzel) {
     wurzel.querySelectorAll('.original input.of').forEach(el => {
@@ -238,9 +250,10 @@
       while (el.scrollWidth > el.clientWidth && groesse > min) el.style.fontSize = (groesse -= .4) / el.closest('.blatt').clientWidth * 100 + 'cqw';
     });
     wurzel.querySelectorAll('textarea.passend').forEach(el => {
-      let groesse = 1.3;
+      let groesse = Number(el.dataset.groesse) || 1.3;
+      const min = Number(el.dataset.min) || .6;
       el.style.fontSize = groesse + 'cqw';
-      while (el.scrollHeight > el.clientHeight + 1 && groesse > .6) el.style.fontSize = (groesse -= .05).toFixed(2) + 'cqw';
+      while (el.scrollHeight > el.clientHeight + 1 && groesse > min) el.style.fontSize = (groesse -= .05).toFixed(2) + 'cqw';
     });
   }
 
