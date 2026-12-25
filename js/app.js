@@ -931,10 +931,55 @@
     if (dl && hg) nach(dl, [...hg.skills.map(s => ['fertigkeit', s]), ...(hg.werkzeug && !wurzel.querySelector('[data-bind="hintergrund.werkzeug"]') ? [['gegenstand', hg.werkzeug]] : [])]);
   }
 
+  // ---------- Reiter: Spielleiter ----------
+  // Die Gruppe wird getrennt von den eigenen Charakteren gespeichert.
+  const SL_MAX = 6;
+  let gruppe = laden('dnd.sl', []);
+  const sichereGruppe = () => sichern('dnd.sl', gruppe);
+  // Gleiche Kennung oder gleicher Name ersetzt den bisherigen Eintrag (neuer Stand desselben Charakters).
+  function inGruppe(d) {
+    const x = normalisiere(JSON.parse(JSON.stringify(d)));
+    delete x.aufstieg; delete x.letzterAufstieg;
+    const i = gruppe.findIndex(g => g.id === x.id || (x.name && g.name === x.name));
+    if (i >= 0) gruppe[i] = x;
+    else if (gruppe.length < SL_MAX) gruppe.push(x);
+    else return false;
+    return true;
+  }
+  async function gruppeLesen(el) {
+    const fehler = [];
+    for (const f of [...el.files]) {
+      try {
+        const d = JSON.parse(await f.text());
+        if (!Array.isArray(d.klassen)) throw new Error('Keine Charakterdatei.');
+        if (!inGruppe(d)) fehler.push(`${f.name}: Die Gruppe ist mit ${SL_MAX} Charakteren voll.`);
+      } catch (err) { fehler.push(`${f.name}: ${err.message}`); }
+    }
+    el.value = '';
+    sichereGruppe(); render();
+    if (fehler.length) frage('Nicht alles wurde importiert.\n\n' + fehler.join('\n'), 'Schließen');
+  }
+  function sSpielleiter() {
+    const voll = gruppe.length >= SL_MAX;
+    const eigene = Object.values(chars).filter(x => !gruppe.some(g => g.id === x.id));
+    const zeile = (x, i) => {
+      const klassen = (x.klassen || []).map(k => `${R.klasse(k.id)?.name || k.id} ${k.stufe}`).join(' / ');
+      return `<div class="attr"><h4>${esc(x.name || 'Unbenannter Charakter')}</h4><div>${esc(klassen)}</div><div class="klein">${esc(R.spezies(x)?.name || '')}</div>
+        <p><button data-act="sl-weg" data-i="${i}" id="sl-weg-${i}">Entfernen</button></p></div>`;
+    };
+    return karte('Gruppe', `<div class="zaehler ${gruppe.length ? 'ok' : 'offen'}">${gruppe.length} / ${SL_MAX} Charaktere</div>
+      <p class="klein">Importiere die Charakterdateien deiner Spieler (über „Exportieren“ erzeugt). Importierst du einen Charakter erneut, wird er aktualisiert. Deine eigenen Charaktere bleiben davon unberührt.</p>
+      <p><label class="knopf${voll ? ' aus' : ''}">Charaktere importieren<input type="file" accept=".json" multiple data-datei="sl" id="sl-datei"${voll ? ' disabled' : ''} hidden></label></p>
+      ${eigene.length && !voll ? `<p><select id="sl-eigene" aria-label="Gespeicherten Charakter hinzufügen"><option value="">Aus diesem Browser hinzufügen …</option>${eigene.map(x => option(x.id, x.name || 'Unbenannter Charakter', '')).join('')}</select></p>` : ''}
+      ${gruppe.length ? `<div class="attribute">${gruppe.map(zeile).join('')}</div>` : ''}`) +
+      karte('Übersicht für den Spielleiterschirm', '<p>Hier entsteht eine A4-Seite mit den wichtigsten Werten der Gruppe. Welche Angaben darauf kommen, ist noch offen.</p>');
+  }
+
   // ---------- Rahmen ----------
   const SCHRITTE = [['klasse', 'Klasse', sKlasse], ['hintergrund', 'Hintergrund', sHintergrund], ['spezies', 'Spezies', sSpezies], ['attribute', 'Attribute', sAttribute],
     ['wahlen', 'Entscheidungen', sWahlen], ['zauber', 'Zauber', sZauber], ['ausruestung', 'Ausrüstung', sAusruestung], ['details', 'Details', sDetails],
-    ['bogen', 'Charakterbogen', () => window.Bogen.html(c, offen())], ['aufstieg', 'Stufenaufstieg', sAufstieg], ['inhalte', 'Inhalte', sInhalte], ['nachschlagen', 'Nachschlagen', sNachschlagen]];
+    ['bogen', 'Charakterbogen', () => window.Bogen.html(c, offen())], ['aufstieg', 'Stufenaufstieg', sAufstieg], ['inhalte', 'Inhalte', sInhalte], ['nachschlagen', 'Nachschlagen', sNachschlagen],
+    ['spielleiter', 'Spielleiter', sSpielleiter]];
 
   function render() {
     const fokus = document.activeElement?.id, pos = document.activeElement?.selectionStart;
@@ -1042,6 +1087,7 @@
         c.letzterAufstieg.an = true; schritt = 'bogen'; aendern(); window.scrollTo(0, 0);
       });
     },
+    'sl-weg': el => { gruppe.splice(+el.dataset.i, 1); sichereGruppe(); },
     'aufstieg-druck-weg': () => { delete c.letzterAufstieg; },
     'aufstieg-zurueck': () => { Object.assign(c, c.aufstieg.vorher); delete c.aufstieg; },
     zufall: () => { zufallsCharakter(); setTimeout(() => window.scrollTo(0, 0), 0); },
@@ -1129,6 +1175,8 @@
     }
     if (el.id === 'name-an') { namensWahl.an = el.checked; render(); return; }
     if (el.id.startsWith('name-')) { namensWahl[el.id.slice(5)] = el.value; return; }
+    if (d.datei === 'sl') { gruppeLesen(el); return; }
+    if (el.id === 'sl-eigene') { if (chars[el.value]) { inGruppe(chars[el.value]); sichereGruppe(); render(); } return; }
     if (d.datei) { dateiLesen(el); return; }
     if (d.filter) { if ((filter[d.filter] || '') !== el.value) { filter[d.filter] = el.value; render(); } return; }
     if (d.klasse != null || d.bind || (d.list && el.checked)) zuletzt = el.value;
