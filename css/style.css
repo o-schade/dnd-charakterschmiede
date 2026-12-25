@@ -314,3 +314,4 @@ fieldset.zielsicher p { flex: 1 1 100%; margin: 0; }
 @media print {
   .bogen > .blatt.anhang { box-sizing: border-box; padding: 8mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 }
+table.aufstieg { border-collapse: collapse; } table.aufstieg th { text-align: left; font-weight: 500; padding: .15rem 1rem .15rem 0; } table.aufstieg td { padding: .15rem .4rem; }
