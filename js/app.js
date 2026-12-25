@@ -731,6 +731,20 @@
     return out;
   }
 
+  // Vorschau zur Attributswerterhöhung: jetzige Werte, was +1/+2 ergäbe und was die aktuelle Wahl bewirkt.
+  function attrVorschau(t, alt) {
+    const def = DB.talentMap.get(t.name), asi = t.name === 'Attributswerterhöhung';
+    const ids = asi || def?.kat === 'EPIC_BOON' ? C.ATTR.map(a => a.id) : t.name === 'Ringer' ? ['str', 'dex'] : def?.asi ? R.asiAttribute(c, def) : [];
+    if (!ids.length) return '';
+    const vorher = R.berechne(alt).att, jetzt = R.berechne(c).att, max = def?.kat === 'EPIC_BOON' ? 30 : 20;
+    const wert = v => `${v} <small>(${R.vz(R.mod(v))})</small>`;
+    const plus = asi ? [1, 2] : [1];
+    return `<table class="aufstieg attrvorschau"><thead><tr><th>Attribut</th><th>Jetzt</th>${plus.map(n => `<th>mit +${n}</th>`).join('')}<th>Deine Wahl</th></tr></thead><tbody>${C.ATTR.filter(a => ids.includes(a.id)).map(a => {
+      const v = vorher[a.id], n = jetzt[a.id];
+      return `<tr${n > v ? ' class="mehr"' : ''}><th>${esc(a.name)}</th><td>${wert(v)}</td>${plus.map(p => `<td>${v + p > max ? '–' : wert(v + p)}</td>`).join('')}<td>${n > v ? `<strong>${wert(n)}</strong>` : '–'}</td></tr>`;
+    }).join('')}</tbody></table><p class="klein">Höchstwert ${max}. In Klammern steht der Modifikator.</p>`;
+  }
+
   // Die Wahlen, die mit der neuen Stufe dazukommen.
   function neueWahlen(alt, i) {
     const k = c.klassen[i], ka = alt.klassen[i], b = R.berechne(c), quellen = R.fertigkeitsquellen(c);
@@ -745,7 +759,11 @@
     let out = t ? karte('Das wählst du', t) : '';
     const hatte = new Set(R.berechne(alt).talente.map(x => x.key));
     const neu = b.talente.filter(x => !hatte.has(x.key));
-    out += neu.map(x => talentKarte(x, quellen)).join('');
+    out += neu.map(x => {
+      const html = talentKarte(x, quellen), vorschau = attrVorschau(x, alt);
+      // Die Vorschau gehört mit in die Karte des Talents.
+      return !vorschau ? html : html ? html.replace(/<\/section>$/, vorschau + '</section>') : karte(esc(x.name), vorschau);
+    }).join('');
     if (neu.some(x => { const d = DB.talentMap.get(x.name); return x.name === 'Eingeweihter der Magie' || d?.zauberWahl || d?.zauberFrei || d?.zauberAuswahl; }))
       out += karte('', '<p>Dein neues Talent bringt Zauber mit. Du wählst sie im Reiter „Zauber“.</p>');
     const za = R.zauberInfo(alt, ka), zn = R.zauberInfo(c, k);
