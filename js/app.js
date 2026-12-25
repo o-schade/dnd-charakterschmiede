@@ -558,10 +558,11 @@
       return bloecke;
   }
 
-  function talentKarte(t, quellen) {
+  function talentKarte(t, quellen, ohneAttr = false) {
     const def = DB.talentMap.get(t.name), base = `talentWahl.${t.key}`, w = c.talentWahl[t.key] || {};
     let inner = '';
     const attrs = (ids) => ids.map(x => [x, attrName(x)]);
+    if (ohneAttr && (t.name === 'Attributswerterhöhung' || t.name === 'Ringer' || def?.kat === 'EPIC_BOON')) return '';
     if (t.name === 'Attributswerterhöhung') inner = `<div class="zeile">${feld('+1 auf', select(base + '.a1', attrs(C.ATTR.map(a => a.id))))}${feld('+1 auf', select(base + '.a2', attrs(C.ATTR.map(a => a.id))))}</div><p class="klein">Zweimal dasselbe Attribut = +2.</p>`;
     else if (t.name === 'Ringer') inner = feld('+1 auf', select(base + '.a1', attrs(['str', 'dex'])));
     else if (def?.kat === 'EPIC_BOON') inner = feld('+1 auf', select(base + '.a1', attrs(C.ATTR.map(a => a.id))));
@@ -577,7 +578,7 @@
       if (def?.werkzeugWahl) inner += `<h4>Werkzeuge</h4>${auswahl(base + '.werkzeuge', C.WERKZEUGGRUPPEN[def.werkzeugWahl.gruppe], def.werkzeugWahl.n)}`;
       if (def?.sprachWahl) inner += feld('Zusätzliche Sprache', select(base + '.sprache', [...C.SPRACHEN_STANDARD, ...C.SPRACHEN_SELTEN].filter(x => !c.sprachen.includes(x))));
       if (def?.zauberAttr) inner += feld('Attribut zum Zauberwirken', select(base + '.attr', attrs(['int', 'wis', 'cha'])));
-      if (def?.asi) { const a = R.asiAttribute(c, def); inner += a.length > 1 ? feld('+1 auf', select(base + '.a1', attrs(a))) : `<p>+1 ${attrName(a[0])}</p>`; }
+      if (def?.asi && !ohneAttr) { const a = R.asiAttribute(c, def); inner += a.length > 1 ? feld('+1 auf', select(base + '.a1', attrs(a))) : `<p>+1 ${attrName(a[0])}</p>`; }
       if (!inner) return '';
     }
     return karte(`${esc(t.name)} <small>(${esc(t.quelle)})</small>`, inner);
@@ -749,19 +750,21 @@
     return out;
   }
 
-  // Vorschau zur Attributswerterhöhung: jetzige Werte, was +1/+2 ergäbe und was die aktuelle Wahl bewirkt.
-  function attrVorschau(t, alt) {
-    const def = DB.talentMap.get(t.name), asi = t.name === 'Attributswerterhöhung';
-    const ids = asi || def?.kat === 'EPIC_BOON' ? C.ATTR.map(a => a.id) : t.name === 'Ringer' ? ['str', 'dex'] : def?.asi ? R.asiAttribute(c, def) : [];
-    if (!ids.length) return '';
+  // Attributswerte eines Talents wie im Reiter „Attribute“: Karten mit den Knöpfen +1 / +2.
+  const attrTalent = name => name === 'Attributswerterhöhung' || name === 'Ringer' || DB.talentMap.get(name)?.kat === 'EPIC_BOON' || !!DB.talentMap.get(name)?.asi;
+  function attrRaster(t, alt) {
+    if (!attrTalent(t.name)) return '';
+    const def = DB.talentMap.get(t.name), asi = t.name === 'Attributswerterhöhung', w = c.talentWahl[t.key] || {};
+    const ids = asi || def?.kat === 'EPIC_BOON' ? C.ATTR.map(a => a.id) : t.name === 'Ringer' ? ['str', 'dex'] : R.asiAttribute(c, def);
     const vorher = R.berechne(alt).att, jetzt = R.berechne(c).att, max = def?.kat === 'EPIC_BOON' ? 30 : 20;
-    const wert = v => `${v} <small>(${R.vz(R.mod(v))})</small>`;
-    const name = a => `<span class="lang">${esc(a.name)}</span><abbr class="kurz" title="${esc(a.name)}">${a.kurz}</abbr>`;
-    const plus = asi ? [1, 2] : [1];
-    return `<table class="aufstieg attrvorschau"><thead><tr><th>Attribut</th><th>Jetzt</th>${plus.map(n => `<th>mit +${n}</th>`).join('')}<th>Wahl</th></tr></thead><tbody>${C.ATTR.filter(a => ids.includes(a.id)).map(a => {
-      const v = vorher[a.id], n = jetzt[a.id];
-      return `<tr${n > v ? ' class="mehr"' : ''}><th>${name(a)}</th><td>${wert(v)}</td>${plus.map(p => `<td>${v + p > max ? '–' : wert(v + p)}</td>`).join('')}<td>${n > v ? `<strong>${wert(n)}</strong>` : '–'}</td></tr>`;
-    }).join('')}</tbody></table><p class="klein">Höchstwert ${max}. In Klammern steht der Modifikator.</p>`;
+    const fest = !!def?.asi && ids.length === 1;
+    const gewaehlt = id => asi ? [w.a1, w.a2].filter(x => x === id).length : (fest || (def?.asi ? R.asiZiel(c, def, w) : w.a1) === id) ? 1 : 0;
+    const vergeben = ids.reduce((n, id) => n + gewaehlt(id), 0), soll = asi ? 2 : 1;
+    return `<div class="zaehler ${vergeben === soll ? 'ok' : 'offen'}">${vergeben} / ${soll} ${soll > 1 ? 'Punkte' : 'Punkt'} verteilt</div>
+      <p class="klein">${asi ? 'Einmal +2 oder zweimal +1.' : 'Ein Attribut um 1 erhöhen.'} Höchstwert ${max}.</p>
+      <div class="attribute">${C.ATTR.filter(a => ids.includes(a.id)).map(a => `<div class="attr"><h4>${a.name}</h4>
+        <div class="bonus" role="group" aria-label="Erhöhung ${a.name}">${(asi ? [0, 1, 2] : [0, 1]).map(n => `<button class="chip${gewaehlt(a.id) === n ? ' an' : ''}" id="a-${t.key}-${a.id}-${n}" data-act="aufstieg-attr" data-key="${t.key}" data-id="${a.id}" data-n="${n}" aria-pressed="${gewaehlt(a.id) === n}"${fest || (n && vorher[a.id] + n > max) ? ' disabled' : ''}>${n ? '+' + n : '–'}</button>`).join('')}</div>
+        <div class="gross">${jetzt[a.id]}</div><div>${R.vz(R.mod(jetzt[a.id]))}</div>${jetzt[a.id] !== vorher[a.id] ? `<div class="klein">vorher ${vorher[a.id]} (${R.vz(R.mod(vorher[a.id]))})</div>` : ''}</div>`).join('')}</div>`;
   }
 
   const tauschHinweis = k => ({
@@ -788,9 +791,9 @@
     const hatte = new Set(R.berechne(alt).talente.map(x => x.key));
     const neu = b.talente.filter(x => !hatte.has(x.key));
     out += neu.map(x => {
-      const html = talentKarte(x, quellen), vorschau = attrVorschau(x, alt);
-      // Die Vorschau gehört mit in die Karte des Talents.
-      return !vorschau ? html : html ? html.replace(/<\/section>$/, vorschau + '</section>') : karte(esc(x.name), vorschau);
+      // Die Attributwahl ersetzt hier die Auswahllisten und steht mit in der Karte des Talents.
+      const raster = attrRaster(x, alt), html = talentKarte(x, quellen, !!raster);
+      return !raster ? html : html ? html.replace(/<\/section>$/, raster + '</section>') : karte(`${esc(x.name)} <small>(${esc(x.quelle)})</small>`, raster);
     }).join('');
     if (neu.some(x => { const d = DB.talentMap.get(x.name); return x.name === 'Eingeweihter der Magie' || d?.zauberWahl || d?.zauberFrei || d?.zauberAuswahl; }))
       out += karte('', '<p>Dein neues Talent bringt Zauber mit. Du wählst sie im Reiter „Zauber“.</p>');
@@ -1042,6 +1045,13 @@
     'attr-wuerfeln': () => {
       c.werte.wurfDetails = Array.from({ length: 6 }, () => { const d = [w(6), w(6), w(6), w(6)].sort((a, b) => b - a); return { w: d, summe: d[0] + d[1] + d[2] }; });
       c.werte.pool = c.werte.wurfDetails.map(d => d.summe); c.werte.zuweisung = {};
+    },
+    'aufstieg-attr': el => {
+      const { key, id } = el.dataset, n = +el.dataset.n, w = c.talentWahl[key] ||= {};
+      if (DB.talentMap.get(R.berechne(c).talente.find(t => t.key === key)?.name)?.name !== 'Attributswerterhöhung') { w.a1 = n ? id : ''; return; }
+      // Zwei Punkte: Die ältere Wahl weicht, wenn kein Platz mehr ist.
+      const punkte = [w.a1, w.a2].filter(x => x && x !== id).concat(Array(n).fill(id)).slice(-2);
+      [w.a1, w.a2] = [punkte[0] || '', punkte[1] || ''];
     },
     bonus: el => {
       const id = el.dataset.id, n = +el.dataset.n, werte = c.boost.werte;
