@@ -384,3 +384,4 @@ fieldset.aufstiegsdruck p { margin: .4rem 0; }
   .bogen.gefiltert > .blatt:not(.nichtdabei) ~ .kartenblaetter > .kartenblatt:first-child { break-before: page; page-break-before: always; }
 }
 @media screen { .anhangvorschau .blatt.nichtdabei { opacity: .3; } }
+#sl-eigene { max-width: 100%; }
