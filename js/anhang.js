@@ -242,5 +242,16 @@
   const tabelleHtml = tb => `<section class="rtabelle"><h4>${esc(tb.titel)}</h4><table class="wtab ${tb.klasse || ''}"><thead><tr>${tb.kopf.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead>
     <tbody>${tb.zeilen.map(z => `<tr>${z.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`;
 
-  window.Anhang = { ressourcen, tabellen, tabelleHtml };
+  // Alle Metamagie-Optionen im Wortlaut, die gewählten zuerst. Ohne Buchdatei gilt die Kurzfassung.
+  function metamagie(c) {
+    const k = c.klassen.find(x => x.id === 'zauberer' && x.stufe >= 2);
+    if (!k) return [];
+    const gew = k.wahlen.metamagie || [];
+    return window.CORE.METAMAGIE.map(m => {
+      const buch = DB.nachschlagen.find(x => x.titel === m.name)?.text;
+      return { name: m.name, gewaehlt: gew.includes(m.name), text: buch || `Kosten: ${m.kosten} Zaubereipunkte\n${m.text}` };
+    }).sort((a, b) => b.gewaehlt - a.gewaehlt || a.name.localeCompare(b.name, 'de'));
+  }
+
+  window.Anhang = { ressourcen, tabellen, tabelleHtml, metamagie };
 })();

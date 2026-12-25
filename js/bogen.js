@@ -197,6 +197,12 @@
       <h2>Anhang: Tabellen <small>${esc(c.name)}</small></h2>
       ${refs.map(window.Anhang.tabelleHtml).join('')}</div>` : '';
 
+    const meta = window.Anhang.metamagie(c);
+    const metaSeite = meta.length ? `<div class="blatt anhang metaseite${eng('meta')}" data-teil="meta"${schrift('meta')}>
+      <h2>Anhang: Metamagie-Optionen <small>${esc(c.name)}</small></h2>
+      <div class="spaltentext">${meta.map(m => artikel(`<h5>${esc(m.name)}${m.gewaehlt ? ' <small>✓ gewählt</small>' : ''}</h5>`,
+        m.text.split('\n').map(z => `<p>${esc(z).replace(/^(Kosten:)/, '<em>$1</em>')}</p>`).join(''))).join('')}</div></div>` : '';
+
     const alleOffen = Object.values(offen).flat();
     const bogenBlaetter = original();
     return `<div class="werkzeug nichtdrucken">
@@ -211,6 +217,7 @@
           ${b.zielsicher.map(x => `<label><input type="checkbox" data-list="zielsicher" value="${esc(x.waffe)}"${(c.zielsicher || []).includes(x.waffe) ? ' checked' : ''}> mit ${esc(x.waffe)} (${x.angriff}, ${esc(x.schaden)})</label>`).join('')}
           ${alleAngriffe.length > 6 ? `<p class="hinweis">Der Bogen hat nur sechs Zeilen. Nicht mehr darauf: ${alleAngriffe.slice(6).map(x => esc(x.name)).join(', ')}.</p>` : ''}
         </fieldset>` : ''}
+        ${meta.length ? `<div class="druckzeile"><label><input type="checkbox" id="mit-meta"${druck['mit-meta'] ? ' checked' : ''}> Metamagie-Optionen drucken</label>${engWahl('meta', 'Metamagie')}</div>` : ''}
         ${refs.length ? `<div class="druckzeile"><label><input type="checkbox" id="mit-ref"${druck['mit-ref'] ? ' checked' : ''}> Tabellen drucken</label>${engWahl('ref', 'Tabellen')}</div>` : ''}
         ${tabellen.length ? `<div class="druckzeile"><label><input type="checkbox" id="mit-tabelle"${druck['mit-tabelle'] ? ' checked' : ''}> ${tabellen.map(tb => esc(tb.titel)).join(' · ')}: Tabelle drucken</label>${engWahl('tabelle', tabellen.length > 1 ? 'Tabellen' : 'Tabelle')}</div>` : ''}
         <p class="klein">Jedes Feld kannst du direkt überschreiben. Geänderte Felder sind farbig markiert und bleiben erhalten, auch wenn sich der Charakter ändert.</p>
@@ -226,6 +233,7 @@
         ${R.uniq(b.talente.map(x => x.name)).map(n => artikel(`<h5>${esc(n)} <small>Talent</small></h5>`, md(DB.talentMap.get(n)?.text || ''))).join('')}
       </div>
     </div>
+    ${metaSeite}
     ${tabellenSeiten}
     ${refSeite}
     ${zauber.some(z => z.d) ? `<div class="blatt anhang zauberseite${eng('zauber')}" data-teil="zauber"${schrift('zauber')}>
@@ -243,7 +251,7 @@
   const artikel = (kopf, text) => `<article>${/^<p>/.test(text) ? text.replace(/^<p>[\s\S]*?<\/p>/, p => `<div class="zusammen">${kopf}${p}</div>`) : kopf + text}</article>`;
   const absatz = p => p.split('\n').every(z => /^\|.*\|$/.test(z)) ? `<table class="rtab">${p.split('\n').map((z, i) => `<tr>${z.split('|').slice(1, -1).map(x => i ? `<td>${x.trim()}</td>` : `<th>${x.trim()}</th>`).join('')}</tr>`).join('')}</table>` : `<p>${p.replace(/\n/g, ' ')}</p>`;
   // Welche Anhänge gedruckt werden; bleibt beim Neuzeichnen erhalten.
-  const druck = { 'mit-anhang': true, 'mit-zauber': true, 'mit-tabelle': true, 'mit-ref': true, 'eng-ref': false, 'schrift-ref': '', 'eng-anhang': false, 'eng-zauber': false, 'eng-tabelle': false, 'schrift-anhang': '', 'schrift-zauber': '', 'schrift-tabelle': '' };
+  const druck = { 'mit-anhang': true, 'mit-zauber': true, 'mit-tabelle': true, 'mit-ref': true, 'mit-meta': true, 'eng-meta': false, 'schrift-meta': '', 'eng-ref': false, 'schrift-ref': '', 'eng-anhang': false, 'eng-zauber': false, 'eng-tabelle': false, 'schrift-anhang': '', 'schrift-zauber': '', 'schrift-tabelle': '' };
   try { Object.assign(druck, JSON.parse(localStorage.getItem('dnd.druck'))); } catch { /* kaputte Einstellung: Vorgaben behalten */ }
   // Je Anhang: Schriftgröße (leer = normal) und enge Abstände, damit ein knapper Überlauf noch auf die Seite davor passt.
   const eng = teil => druck['eng-' + teil] ? ' eng' : '';
