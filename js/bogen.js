@@ -294,7 +294,16 @@
     .replace(/(,| –)? ?(den|die|das) der Zauber (jeweils )?verbraucht/g, ', wird verbraucht');
 
   // Lange Texte so weit verkleinern, dass sie in ihr Feld auf dem Bogen passen.
-  function anpassen(wurzel) {
+  function anpassen(wurzel, c) {
+    window.Karten.nur(null);
+    if (c?.letzterAufstieg) {
+      // Den Bogen von vor dem Aufstieg mit denselben Handeinträgen nachbauen und vergleichen.
+      const alt = Object.assign(JSON.parse(JSON.stringify(c.letzterAufstieg.vorher)), { bogen: c.bogen });
+      const namen = x => R.uniq(R.berechne(x).zauber.map(z => z.name));
+      const vorherHtml = html(alt, {}), hatte = new Set(namen(alt)), neu = namen(c).filter(n => !hatte.has(n));
+      window.Karten.bedienung(c, R.berechne(c)); // Kartenauswahl wieder auf den jetzigen Stand
+      window.AufstiegsDruck.anwenden(wurzel, c, vorherHtml, neu);
+    }
     window.Karten.baue(wurzel);
     wurzel.querySelectorAll('.original input.of').forEach(el => {
       el.style.fontSize = '';
