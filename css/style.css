@@ -126,7 +126,8 @@ details.erkl summary { cursor: pointer; font-weight: 600; }
   .kasten table td:nth-child(4) { font-size: 7.5px; }
   .battr, .kasten, article, tr { break-inside: avoid; }
   .anhang .kasten, article { break-inside: auto; }
-  body:has(#mit-anhang:not(:checked)) .anhang:not(.zauberseite):not(.tabellenseite) { display: none; }
+  body:has(#mit-anhang:not(:checked)) .anhang:not(.zauberseite):not(.tabellenseite):not(.refseite) { display: none; }
+  body:has(#mit-ref:not(:checked)) .refseite { display: none; }
   body:has(#mit-tabelle:not(:checked)) .tabellenseite { display: none; }
   body:has(#mit-zauber:not(:checked)) .zauberseite { display: none; }
   body:has(#mit-anhang:not(:checked)) .blatt:has(+ .anhang) { break-after: auto; }
@@ -315,3 +316,32 @@ fieldset.zielsicher p { flex: 1 1 100%; margin: 0; }
   .bogen > .blatt.anhang { box-sizing: border-box; padding: 8mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 }
 table.aufstieg { border-collapse: collapse; } table.aufstieg th { text-align: left; font-weight: 500; padding: .15rem 1rem .15rem 0; } table.aufstieg td { padding: .15rem .4rem; }
+
+/* Ressourcen auf dem Bogen */
+.blatt.original .restitel { border-top: 1px solid #999; font: 700 1.2cqw/1.4 inherit; font-size: 1.2cqw; font-weight: 700; }
+.blatt.original .restitel small { font-weight: 400; font-size: .9cqw; }
+.blatt.original .reszeile { position: absolute; display: flex; align-items: center; gap: .3cqw; font-size: 1.1cqw; line-height: 1; white-space: nowrap; }
+.blatt.original .resname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.blatt.original .resname small { color: #666; font-size: .85cqw; }
+.blatt.original .resbox { appearance: none; flex: none; width: 1.25cqw; height: 1.25cqw; min-height: 0; margin: 0; padding: 0; border: 1px solid #333; border-radius: 50%; background: transparent; cursor: pointer; }
+.blatt.original .resbox:checked { background: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.blatt.original .reszahl { display: flex; flex: none; align-items: center; gap: .3cqw; }
+.blatt.original .reszahl .of { position: static; width: 3.6cqw; height: 1.8cqw; border-bottom: 1px solid #999; font-weight: 600; }
+.blatt.original .reszahl .munknopf { width: 1.9cqw; height: 1.8cqw; font-size: 1.3cqw; }
+/* Tabellenanhang */
+.refseite .rtabelle { margin: .5rem 0 .8rem; }
+.refseite .rtabelle h4 { margin: 0 0 .2rem; font-size: 1.2em; break-after: avoid; }
+.refseite .wtab td:first-child { width: 1%; }
+.refseite .wtab th { font-size: inherit; text-transform: none; letter-spacing: 0; }
+.refseite .ktab td:not(:nth-child(3)), .refseite .ktab th:not(:nth-child(3)) { text-align: center; padding-left: 2px; padding-right: 2px; white-space: nowrap; }
+.refseite .rtabelle { overflow-x: auto; }
+@media screen { .blatt.refseite { margin-top: 3rem; } }
+@media print {
+  .bogen > .blatt.refseite { break-before: page; page-break-before: always; }
+  .refseite .rtabelle { overflow: visible; }
+  .refseite .rtabelle:has(tbody tr:nth-child(-n+25):last-child) { break-inside: avoid; }
+}
+.blatt.anhang.refseite[style*="--schrift"] .rtabelle { font-size: var(--schrift); }
+.blatt.anhang.refseite[style*="--schrift"] .wtab { font-size: 1em; }
+.blatt.anhang.refseite.eng .wtab { line-height: 1.05; }
+.blatt.anhang.refseite.eng .rtabelle { margin: .2rem 0 .3rem; }

@@ -12,7 +12,10 @@
     const sopt = sp?.optionen?.find(o => o.name === c.spezies.option);
     const tw = R.uniq(c.klassen.map(k => R.klasse(k.id).tw)).map(w => `${c.klassen.filter(k => R.klasse(k.id).tw === w).reduce((s, k) => s + Number(k.stufe), 0)}W${w}`).join(' + ');
 
-    const ressourcen = c.klassen.flatMap(k => Object.entries(R.klasse(k.id).werte).filter(([, v]) => v[k.stufe - 1]).map(([n, v]) => `${n}: ${v[k.stufe - 1]}`)).join('\n');
+    const vorraete = window.Anhang.ressourcen(c, b);
+    // Feste Klassenwerte ohne Verbrauch (z. B. Hinterhältiger Angriff) bleiben bei den Merkmalen.
+    const verbrauch = ['Kampfrausch-Anzahl', 'Tiergestalt', 'Durchschnaufen', 'Göttliche Macht fokussieren', 'Fokuspunkte', 'Handauflegen (Vorrat)', 'Erzfeind (freie Anwendungen)', 'Zaubereipunkte'];
+    const festwerte = c.klassen.flatMap(k => Object.entries(R.klasse(k.id).werte).filter(([n, v]) => v[k.stufe - 1] && !verbrauch.includes(n)).map(([n, v]) => `${n}: ${v[k.stufe - 1]}`)).join('\n');
     const merkmale = R.merkmale(c).filter(m => m.name !== 'Attributswerterhöhung' && !m.name.endsWith('-Unterklasse'));
     const wahlen = c.klassen.flatMap(k => {
       const w = k.wahlen, z = [];
@@ -97,9 +100,21 @@
           (wert(`atk${i}x`, a.notiz || '').length > 55 ? t(`atk${i}x`, a.notiz || '', 735, y - 5, 205, 29, 'klein') : e(`atk${i}x`, a.notiz || '', 735, y, 205, 20, 'klein'));
       }).join('');
 
-      const merkZeilen = [...(ressourcen ? ressourcen.split('\n') : []), ...merkmale.map(m => `• ${m.name} (${m.quelle})`), ...(wahlen ? wahlen.split('\n') : [])];
+      const merkZeilen = [...(festwerte ? festwerte.split('\n') : []), ...merkmale.map(m => `• ${m.name} (${m.quelle})`), ...(wahlen ? wahlen.split('\n') : [])];
       const mitte = Math.ceil(merkZeilen.length / 2);
       const ueb = b.uebungen;
+
+      // Verbrauchbares zum Abhaken unten im Kasten „Klassenmerkmale“, zweispaltig.
+      const reihen = Math.ceil(vorraete.length / 2), hoehe = reihen ? reihen * 20 + 20 : 0;
+      const RAST = { K: 'KR', L: 'LR', k: 'KR 1 / LR' };
+      const vorratFelder = !reihen ? '' : `<div class="of restitel" style="${ort(362, 880 - hoehe, 570, 17)}">Ressourcen <small>(zurück nach: KR = kurzer, LR = langer Rast)</small></div>` + vorraete.map((v, i) => {
+        const x = 362 + Math.floor(i / reihen) * 291, y = 880 - hoehe + 19 + (i % reihen) * 20;
+        const key = 'res-' + v.key;
+        const stand = v.max <= 8
+          ? Array.from({ length: v.max }, (_, n) => `<input type="checkbox" class="resbox" data-bogen="${esc(key + '-' + n)}" aria-label="${esc(v.name)} verbraucht ${n + 1}"${wert(`${key}-${n}`, false) ? ' checked' : ''}>`).join('')
+          : `<span class="reszahl">${[-1, 0, 1].map(d => d ? schritt(d, d < 0 ? 'Eins weniger' : 'Eins mehr') : `<input class="of mitte munzahl${geaendert(key)}" data-bogen="${esc(key)}" aria-label="${esc(v.name)}: übrig" data-voll="${v.max}" value="${esc(wert(key, ''))}">`).join('')}/ ${v.max}</span>`;
+        return `<div class="reszeile" style="${ort(x, y, 279, 19)}"><span class="resname">${esc(v.name)}${v.w ? ` (${esc(v.w)})` : ''} <small>${RAST[v.rast]}</small></span>${stand}</div>`;
+      }).join('');
 
       const seite1 = seite(0,
         e('name', c.name, 40, 22, 352, 26, 'gross') + e('hintergrund', hg?.name || '', 40, 64, 190, 17) + e('klasse', klassen, 237, 64, 160, 17) +
@@ -116,7 +131,7 @@
         [['leicht', 99], ['mittel', 149], ['schwer', 232], ['schild', 288]].map(([art, x]) => k('rv-' + art, ueb.ruestung.includes(art), x, 1033, 'Vertrautheit ' + art)).join('') +
         t('uebwaffen', ueb.waffen.map(x => waffUeb[x]).join(', '), 24, 1063, 308, 74) + t('uebwerkzeug', b.werkzeuge.join(', '), 24, 1157, 308, 38) +
         angriffFelder +
-        t('merkmale', merkZeilen.slice(0, mitte).join('\n'), 362, 558, 280, 322) + t('merkmale2', merkZeilen.slice(mitte).join('\n'), 653, 558, 280, 322) +
+        t('merkmale', merkZeilen.slice(0, mitte).join('\n'), 362, 558, 280, 322 - hoehe) + t('merkmale2', merkZeilen.slice(mitte).join('\n'), 653, 558, 280, 322 - hoehe) + vorratFelder +
         t('spmerkmale', spMerkmale, 361, 940, 265, 268) + t('talente', talente, 655, 940, 278, 268));
 
       // Seite 2: Zauber und alles Weitere. Passen nicht alle Zauber auf eine Seite, folgt eine weitere.
@@ -177,6 +192,11 @@
       <table class="wtab"><thead><tr>${tb.kopf.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead>
       <tbody>${tb.zeilen.map(z => `<tr>${z.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
 
+    const refs = window.Anhang.tabellen(c, b);
+    const refSeite = refs.length ? `<div class="blatt anhang refseite${eng('ref')}" data-teil="ref"${schrift('ref')}>
+      <h2>Anhang: Tabellen <small>${esc(c.name)}</small></h2>
+      ${refs.map(window.Anhang.tabelleHtml).join('')}</div>` : '';
+
     const alleOffen = Object.values(offen).flat();
     const bogenBlaetter = original();
     return `<div class="werkzeug nichtdrucken">
@@ -191,6 +211,7 @@
           ${b.zielsicher.map(x => `<label><input type="checkbox" data-list="zielsicher" value="${esc(x.waffe)}"${(c.zielsicher || []).includes(x.waffe) ? ' checked' : ''}> mit ${esc(x.waffe)} (${x.angriff}, ${esc(x.schaden)})</label>`).join('')}
           ${alleAngriffe.length > 6 ? `<p class="hinweis">Der Bogen hat nur sechs Zeilen. Nicht mehr darauf: ${alleAngriffe.slice(6).map(x => esc(x.name)).join(', ')}.</p>` : ''}
         </fieldset>` : ''}
+        ${refs.length ? `<div class="druckzeile"><label><input type="checkbox" id="mit-ref"${druck['mit-ref'] ? ' checked' : ''}> Tabellen drucken</label>${engWahl('ref', 'Tabellen')}</div>` : ''}
         ${tabellen.length ? `<div class="druckzeile"><label><input type="checkbox" id="mit-tabelle"${druck['mit-tabelle'] ? ' checked' : ''}> ${tabellen.map(tb => esc(tb.titel)).join(' · ')}: Tabelle drucken</label>${engWahl('tabelle', tabellen.length > 1 ? 'Tabellen' : 'Tabelle')}</div>` : ''}
         <p class="klein">Jedes Feld kannst du direkt überschreiben. Geänderte Felder sind farbig markiert und bleiben erhalten, auch wenn sich der Charakter ändert.</p>
         ${window.Karten.bedienung(c, b)}
@@ -206,6 +227,7 @@
       </div>
     </div>
     ${tabellenSeiten}
+    ${refSeite}
     ${zauber.some(z => z.d) ? `<div class="blatt anhang zauberseite${eng('zauber')}" data-teil="zauber"${schrift('zauber')}>
       <h2>Anhang: Zaubertricks & Zauber <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
@@ -221,7 +243,7 @@
   const artikel = (kopf, text) => `<article>${/^<p>/.test(text) ? text.replace(/^<p>[\s\S]*?<\/p>/, p => `<div class="zusammen">${kopf}${p}</div>`) : kopf + text}</article>`;
   const absatz = p => p.split('\n').every(z => /^\|.*\|$/.test(z)) ? `<table class="rtab">${p.split('\n').map((z, i) => `<tr>${z.split('|').slice(1, -1).map(x => i ? `<td>${x.trim()}</td>` : `<th>${x.trim()}</th>`).join('')}</tr>`).join('')}</table>` : `<p>${p.replace(/\n/g, ' ')}</p>`;
   // Welche Anhänge gedruckt werden; bleibt beim Neuzeichnen erhalten.
-  const druck = { 'mit-anhang': true, 'mit-zauber': true, 'mit-tabelle': true, 'eng-anhang': false, 'eng-zauber': false, 'eng-tabelle': false, 'schrift-anhang': '', 'schrift-zauber': '', 'schrift-tabelle': '' };
+  const druck = { 'mit-anhang': true, 'mit-zauber': true, 'mit-tabelle': true, 'mit-ref': true, 'eng-ref': false, 'schrift-ref': '', 'eng-anhang': false, 'eng-zauber': false, 'eng-tabelle': false, 'schrift-anhang': '', 'schrift-zauber': '', 'schrift-tabelle': '' };
   try { Object.assign(druck, JSON.parse(localStorage.getItem('dnd.druck'))); } catch { /* kaputte Einstellung: Vorgaben behalten */ }
   // Je Anhang: Schriftgröße (leer = normal) und enge Abstände, damit ein knapper Überlauf noch auf die Seite davor passt.
   const eng = teil => druck['eng-' + teil] ? ' eng' : '';
@@ -245,7 +267,9 @@
     const knopf = e.target.closest('[data-mun]');
     if (!knopf) return;
     const feld = knopf.parentElement.querySelector('.munzahl');
-    feld.value = Math.max(0, (parseInt(feld.value, 10) || 0) + Number(knopf.dataset.mun));
+    // Ein leeres Vorratsfeld zählt als voll.
+    const stand = feld.value === '' ? Number(feld.dataset.voll || 0) : parseInt(feld.value, 10) || 0;
+    feld.value = Math.max(0, stand + Number(knopf.dataset.mun));
     feld.classList.add('geaendert');
     feld.dispatchEvent(new Event('input', { bubbles: true }));
   });
