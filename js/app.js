@@ -126,6 +126,22 @@
     const z = DB.zauberMap.get(name);
     return z ? details(esc(z.name), `<p class="klein">${esc(z.kopf)} · ${esc(z.zeit)} · ${esc(z.reichweite)} · ${esc(z.komponenten)} · ${esc(z.dauer)}</p>${md(z.text)}`) : '';
   };
+  // Beim Stufenaufstieg darf meist nur ein bisheriger Zauber(trick) weichen. null = beliebig viele.
+  const tauschGrenze = (klasseId, art) => {
+    if (art === 'buch') return 0; // Was im Zauberbuch steht, bleibt dort.
+    if (art === 'tricks') return 1;
+    return ['barde', 'hexenmeister', 'zauberer', 'kaempfer', 'schurke', 'paladin', 'waldlaeufer'].includes(klasseId) ? 1 : null;
+  };
+  function tausch(path, gew) {
+    const m = c.aufstieg && /^klassen\.(\d+)\.wahlen\.(tricks|zauber|buch)$/.exec(path);
+    if (!m || +m[1] !== c.aufstieg.i) return null;
+    const k = c.klassen[+m[1]], alt = c.aufstieg.vorher.klassen[+m[1]]?.wahlen[m[2]] || [], grenze = tauschGrenze(k.id, m[2]);
+    if (grenze == null || !alt.length) return null;
+    const weg = alt.filter(x => !gew.includes(x)).length;
+    // Magierhand gehört beim Arkanen Betrüger fest dazu.
+    const fest = x => (k.id === 'schurke' && x === 'Magierhand') || (weg >= grenze && alt.includes(x));
+    return { fest, weg, grenze, art: m[2] };
+  }
   const zauberWahl = (path, liste, max) => {
     const f = filter.zauber.toLowerCase();
     const namen = liste.map(z => z.name), gew = get(c, path) || [];
@@ -133,12 +149,14 @@
     const info = Object.fromEntries(liste.map(z => [z.name, `${z.kopf}\n${z.zeit} · ${z.reichweite}\n\n${z.text}`]));
     const n = gew.filter(x => namen.includes(x)).length;
     const grade = [...new Set(liste.map(z => z.stufe))].sort((a, b) => a - b);
-    return `<div class="zaehler ${n === max ? 'ok' : 'offen'}">${n} / ${max} gewählt</div>` + grade.map(g => {
+    const t = tausch(path, gew);
+    const tauschInfo = !t ? '' : `<p class="klein tausch">${t.art === 'buch' ? 'Bisherige Einträge im Zauberbuch bleiben.' : `Bisherige austauschen: ${t.weg} von ${t.grenze} genutzt. Zum Tauschen erst den alten abwählen.`}</p>`;
+    return `<div class="zaehler ${n === max ? 'ok' : 'offen'}">${n} / ${max} gewählt</div>` + tauschInfo + grade.map(g => {
       const inGrad = sicht.filter(x => DB.zauberMap.get(x).stufe === g);
       if (!inGrad.length) return '';
       return `<h5>${g ? g + '. Grad' : 'Zaubertricks'}</h5><div class="chips">${inGrad.map(w => {
-        const an = gew.includes(w), weg = !an && n >= max;
-        return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(info[w])}"><input type="checkbox" id="z-${path}-${namen.indexOf(w)}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${esc(w)}${INFO}</label>`;
+        const an = gew.includes(w), weg = an ? !!t?.fest(w) : n >= max;
+        return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(weg && an ? 'Schon ausgetauscht: Dieser Zauber bleibt' : info[w])}"><input type="checkbox" id="z-${path}-${namen.indexOf(w)}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${esc(w)}${INFO}</label>`;
       }).join('')}</div>`;
     }).join('') + gew.filter(x => namen.includes(x)).map(zauberDetail).join('');
   };
@@ -745,6 +763,15 @@
     }).join('')}</tbody></table><p class="klein">Höchstwert ${max}. In Klammern steht der Modifikator.</p>`;
   }
 
+  const tauschHinweis = k => ({
+    kleriker: 'Du darfst beim Aufstieg 1 Zaubertrick austauschen. Vorbereitete Zauber kannst du nach jeder langen Rast beliebig ändern.',
+    druide: 'Du darfst beim Aufstieg 1 Zaubertrick austauschen. Vorbereitete Zauber kannst du nach jeder langen Rast beliebig ändern.',
+    magier: 'Nach einer langen Rast darfst du 1 Zaubertrick austauschen und deine vorbereiteten Zauber beliebig aus dem Zauberbuch ändern.',
+    artifizient: 'Nach einer langen Rast darfst du 1 Zaubertrick austauschen und deine vorbereiteten Zauber beliebig ändern.',
+    paladin: 'Nach einer langen Rast darfst du 1 vorbereiteten Zauber austauschen.',
+    waldlaeufer: 'Nach einer langen Rast darfst du 1 vorbereiteten Zauber austauschen.'
+  })[k.id] || 'Beim Aufstieg darfst du höchstens 1 Zaubertrick und 1 vorbereiteten Zauber austauschen.';
+
   // Die Wahlen, die mit der neuen Stufe dazukommen.
   function neueWahlen(alt, i) {
     const k = c.klassen[i], ka = alt.klassen[i], b = R.berechne(c), quellen = R.fertigkeitsquellen(c);
@@ -770,7 +797,7 @@
     if (zn) {
       const mehr = ['tricks', 'vorbereitet', 'maxGrad', 'buch'].some(x => (zn[x] || 0) > (za?.[x] || 0)) || zn.arkanum.length > (za?.arkanum.length || 0);
       const inhalt = klassenZauber(k, i);
-      if (inhalt) out += karte('Zauber', `${mehr ? '' : '<p class="klein">Keine zusätzlichen Zauber auf dieser Stufe.</p>'}<p class="klein">Beim Stufenaufstieg darfst du außerdem Zauber austauschen (Regeln deiner Klasse).</p>${mehr ? inhalt : details('Zauber austauschen', inhalt)}`);
+      if (inhalt) out += karte('Zauber', `${mehr ? '' : '<p class="klein">Keine zusätzlichen Zauber auf dieser Stufe.</p>'}<p class="klein">${tauschHinweis(k)}</p>${mehr ? inhalt : details('Zauber austauschen', inhalt)}`);
     }
     return out;
   }
