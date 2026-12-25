@@ -353,12 +353,8 @@ table.attrvorschau tr.mehr { background: #fdf0d5; }
 table.attrvorschau small { color: #666; }
 @media (max-width: 500px) { table.attrvorschau th, table.attrvorschau td { padding-right: .25rem; font-size: .85rem; } }
 
-/* Alle Blätter halten im Druck denselben Rand von 6 mm, damit eine Druckeinstellung für alles reicht. */
+/* Bogen und Anhänge halten im Druck denselben Rand von 6 mm. Die Zauberkarten bleiben ohne Blattrand, damit ihr Format A6 ist. */
 @media screen { .blatt.metaseite { margin-top: 3rem; } }
 @media print {
   .bogen > .blatt.metaseite { break-before: page; page-break-before: always; }
-  .kartenblatt { margin: 6mm auto 0; }
 }
-/* Kartenmaße gelten auch am Bildschirm, weil dort gemessen wird, wie viel Text auf eine Karte passt. */
-.kartenblatt { grid-template: repeat(2, 141mm) / repeat(2, 99mm); width: 198mm; height: 282mm; }
-.zkarte { margin: 3mm; }
