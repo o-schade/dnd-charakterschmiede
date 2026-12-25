@@ -126,6 +126,9 @@
     const z = DB.zauberMap.get(name);
     return z ? details(esc(z.name), `<p class="klein">${esc(z.kopf)} · ${esc(z.zeit)} · ${esc(z.reichweite)} · ${esc(z.komponenten)} · ${esc(z.dauer)}</p>${md(z.text)}`) : '';
   };
+  // Alle Wahlen einer Klasse, die Zauber enthalten.
+  const ZAUBERWAHL = ['tricks', 'zauber', 'buch', 'arkanum', 'kriegerTricks', 'entdeckungen', 'buchTricks', 'buchRituale'];
+
   // Beim Stufenaufstieg darf meist nur ein bisheriger Zauber(trick) weichen. null = beliebig viele.
   const tauschGrenze = (klasseId, art) => {
     if (art === 'buch') return 0; // Was im Zauberbuch steht, bleibt dort.
@@ -140,7 +143,7 @@
     const weg = alt.filter(x => !gew.includes(x)).length;
     // Magierhand gehört beim Arkanen Betrüger fest dazu.
     const fest = x => (k.id === 'schurke' && x === 'Magierhand') || (weg >= grenze && alt.includes(x));
-    return { fest, weg, grenze, art: m[2] };
+    return { fest, weg, grenze, art: m[2], raus: alt.filter(x => !gew.includes(x)) };
   }
   const zauberWahl = (path, liste, max) => {
     const f = filter.zauber.toLowerCase();
@@ -150,13 +153,15 @@
     const n = gew.filter(x => namen.includes(x)).length;
     const grade = [...new Set(liste.map(z => z.stufe))].sort((a, b) => a - b);
     const t = tausch(path, gew);
-    const tauschInfo = !t ? '' : `<p class="klein tausch">${t.art === 'buch' ? 'Bisherige Einträge im Zauberbuch bleiben.' : `Bisherige austauschen: ${t.weg} von ${t.grenze} genutzt. Zum Tauschen erst den alten abwählen.`}</p>`;
+    const tauschInfo = !t ? '' : t.art === 'buch' ? '<p class="klein tausch">🔒 Bisherige Einträge im Zauberbuch bleiben.</p>'
+      : t.weg >= t.grenze ? `<p class="hinweis tausch">🔒 Du hast <strong>${t.raus.map(esc).join(', ')}</strong> abgewählt. Mehr als ${t.grenze} alten ${t.art === 'tricks' ? 'Zaubertrick' : 'Zauber'} darfst du nicht tauschen, darum sind die übrigen gesperrt. Mit „Zurücksetzen“ fängst du neu an.</p>`
+      : `<p class="klein tausch">Du darfst ${t.grenze} alten ${t.art === 'tricks' ? 'Zaubertrick' : 'Zauber'} tauschen: erst den alten abwählen, dann den neuen wählen.</p>`;
     return `<div class="zaehler ${n === max ? 'ok' : 'offen'}">${n} / ${max} gewählt</div>` + tauschInfo + grade.map(g => {
       const inGrad = sicht.filter(x => DB.zauberMap.get(x).stufe === g);
       if (!inGrad.length) return '';
       return `<h5>${g ? g + '. Grad' : 'Zaubertricks'}</h5><div class="chips">${inGrad.map(w => {
         const an = gew.includes(w), weg = an ? !!t?.fest(w) : n >= max;
-        return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(weg && an ? 'Schon ausgetauscht: Dieser Zauber bleibt' : info[w])}"><input type="checkbox" id="z-${path}-${namen.indexOf(w)}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${esc(w)}${INFO}</label>`;
+        return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(weg && an ? 'Schon ausgetauscht: Dieser Zauber bleibt' : info[w])}"><input type="checkbox" id="z-${path}-${namen.indexOf(w)}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${an && weg ? '🔒 ' : ''}${esc(w)}${INFO}</label>`;
       }).join('')}</div>`;
     }).join('') + gew.filter(x => namen.includes(x)).map(zauberDetail).join('');
   };
@@ -801,7 +806,10 @@
     if (zn) {
       const mehr = ['tricks', 'vorbereitet', 'maxGrad', 'buch'].some(x => (zn[x] || 0) > (za?.[x] || 0)) || zn.arkanum.length > (za?.arkanum.length || 0);
       const inhalt = klassenZauber(k, i);
-      if (inhalt) out += karte('Zauber', `${mehr ? '' : '<p class="klein">Keine zusätzlichen Zauber auf dieser Stufe.</p>'}<p class="klein">${tauschHinweis(k)}</p>${mehr ? inhalt : details('Zauber austauschen', inhalt)}`);
+      // Zurücksetzen nur anbieten, wenn sich an der Zauberwahl etwas geändert hat.
+      const anders = ZAUBERWAHL.some(x => JSON.stringify(k.wahlen[x] || []) !== JSON.stringify(c.aufstieg.vorher.klassen[i].wahlen[x] || []));
+      const zurueck = `<p><button data-act="aufstieg-zauber-zurueck" id="zauber-zurueck"${anders ? '' : ' disabled'}>↺ Zauber zurücksetzen</button> <span class="klein">auf die Auswahl vor dem Aufstieg</span></p>`;
+      if (inhalt) out += karte('Zauber', `${zurueck}${mehr ? '' : '<p class="klein">Keine zusätzlichen Zauber auf dieser Stufe.</p>'}<p class="klein">${tauschHinweis(k)}</p>${mehr ? inhalt : details('Zauber austauschen', inhalt)}`);
     }
     return out;
   }
@@ -1045,6 +1053,10 @@
     'attr-wuerfeln': () => {
       c.werte.wurfDetails = Array.from({ length: 6 }, () => { const d = [w(6), w(6), w(6), w(6)].sort((a, b) => b - a); return { w: d, summe: d[0] + d[1] + d[2] }; });
       c.werte.pool = c.werte.wurfDetails.map(d => d.summe); c.werte.zuweisung = {};
+    },
+    'aufstieg-zauber-zurueck': () => {
+      const i = c.aufstieg.i, alt = c.aufstieg.vorher.klassen[i].wahlen, neu = c.klassen[i].wahlen;
+      for (const x of ZAUBERWAHL) { if (alt[x] === undefined) delete neu[x]; else neu[x] = kopie(alt[x]); }
     },
     'aufstieg-attr': el => {
       const { key, id } = el.dataset, n = +el.dataset.n, w = c.talentWahl[key] ||= {};
