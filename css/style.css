@@ -346,21 +346,6 @@ table.aufstieg { border-collapse: collapse; } table.aufstieg th { text-align: le
 .blatt.anhang.refseite[style*="--schrift"] .wtab { font-size: 1em; }
 .blatt.anhang.refseite.eng .wtab { line-height: 1.05; }
 .blatt.anhang.refseite.eng .rtabelle { margin: .2rem 0 .3rem; }
-table.attrvorschau { margin-top: .6rem; max-width: 100%; }
-table.attrvorschau th, table.attrvorschau td { padding: .2rem .6rem .2rem .3rem; text-align: left; white-space: nowrap; }
-table.attrvorschau thead th { font-size: .8rem; font-weight: 600; }
-table.attrvorschau tr.mehr { background: #fdf0d5; }
-table.attrvorschau small { color: #666; }
-table.attrvorschau .kurz { display: none; text-decoration: none; }
-@media (max-width: 600px) {
-  table.attrvorschau { width: 100%; }
-  table.attrvorschau th, table.attrvorschau td { padding: .25rem .15rem; font-size: .85rem; white-space: normal; }
-  table.attrvorschau thead th { font-size: .75rem; }
-  table.attrvorschau small { display: block; font-size: .75rem; }
-  table.attrvorschau .lang { display: none; }
-  table.attrvorschau .kurz { display: inline; }
-}
-
 /* Bogen und Anhänge halten im Druck denselben Rand von 6 mm. Die Zauberkarten bleiben ohne Blattrand, damit ihr Format A6 ist. */
 @media screen { .blatt.metaseite { margin-top: 3rem; } }
 @media print {
