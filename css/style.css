@@ -371,3 +371,16 @@ table.aufstieg { border-collapse: collapse; } table.aufstieg th { text-align: le
 .kartenwahl { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .kartenwahl label, .kartenwahl .kartengrade { min-width: 0; max-width: 100%; flex-wrap: wrap; }
 .kartenwahl select { max-width: 100%; }
+
+/* Nach dem Stufenaufstieg: nur die geänderten Seiten. */
+fieldset.aufstiegsdruck { flex: 1 1 100%; min-width: 0; border: 1px solid var(--akzent); border-radius: 6px; background: var(--akzent-hell); }
+fieldset.aufstiegsdruck p { margin: .4rem 0; }
+@media screen { .bogen.gefiltert > .blatt.original.nichtdabei { opacity: .3; } }
+@media print {
+  .bogen.gefiltert > .blatt { break-after: auto !important; page-break-after: auto !important; break-before: auto !important; }
+  .bogen.gefiltert > .blatt.nichtdabei { display: none !important; }
+  .bogen.gefiltert > .blatt:not(.nichtdabei) { display: block !important; }
+  .bogen.gefiltert > .blatt:not(.nichtdabei) ~ .blatt:not(.nichtdabei) { break-before: page !important; page-break-before: always !important; }
+  .bogen.gefiltert > .blatt:not(.nichtdabei) ~ .kartenblaetter > .kartenblatt:first-child { break-before: page; page-break-before: always; }
+}
+@media screen { .anhangvorschau .blatt.nichtdabei { opacity: .3; } }

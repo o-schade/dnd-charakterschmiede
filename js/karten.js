@@ -22,6 +22,9 @@
 
   const liste = () => (wahl.umfang === 'klasse' && daten.klasse.length ? daten.klasse : daten.meine);
   const gradAn = g => wahl.grade[g] ?? (wahl.umfang === 'meine' || g <= daten.maxGrad);
+  // Nach einem Stufenaufstieg: nur Karten für diese Zauber (null = normale Auswahl).
+  let nurNamen = null;
+  const nur = namen => { nurNamen = namen; };
   const gewaehlt = () => liste().filter(z => gradAn(z.stufe)).sort((a, b) => a.stufe - b.stufe || a.name.localeCompare(b.name, 'de'));
 
   function gradWahl() {
@@ -103,13 +106,13 @@
     if (!ziel) return;
     ziel.textContent = '';
     const anzahl = wurzel.querySelector('#karten-anzahl');
-    if (!wahl.an) { if (anzahl) anzahl.textContent = ''; return; }
+    if (!wahl.an && !nurNamen?.length || nurNamen && !nurNamen.length) { if (anzahl) anzahl.textContent = ''; return; }
     let blatt, n = 0;
     const ablegen = karte => {
       if (n % 4 === 0) { blatt = document.createElement('div'); blatt.className = 'kartenblatt'; ziel.appendChild(blatt); }
       n++; blatt.appendChild(karte);
     };
-    const zauber = gewaehlt();
+    const zauber = nurNamen ? nurNamen.map(n => DB.zauberMap.get(n)).filter(Boolean) : gewaehlt();
     zauber.forEach(z => kartenFuer(z, ablegen));
     if (anzahl) anzahl.textContent = `${zauber.length} Zauber, ${n} Karten auf ${Math.ceil(n / 4)} Blatt. Beim Drucken A4 und „Tatsächliche Größe“ (100 %) wählen.`;
   }
@@ -124,5 +127,5 @@
     baue(feld.closest('#inhalt') || document);
   });
 
-  window.Karten = { bedienung, baue };
+  window.Karten = { bedienung, baue, nur };
 })();

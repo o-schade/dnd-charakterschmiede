@@ -953,7 +953,7 @@
       (o[schritt]?.length ? `<p class="hinweis">Noch offen: ${o[schritt].map(esc).join(' · ')}</p>` : '') + SCHRITTE[i][2]() +
       (i < 8 ? `<div class="weiter">${i > 0 ? `<button data-schritt="${SCHRITTE[i - 1][0]}">← ${SCHRITTE[i - 1][1]}</button>` : '<span></span>'}<button class="primaer" data-schritt="${SCHRITTE[i + 1][0]}">${SCHRITTE[i + 1][1]} →</button></div>` : '');
     erklaerungen();
-    if (schritt === 'bogen') window.Bogen.anpassen($('#inhalt'));
+    if (schritt === 'bogen') window.Bogen.anpassen($('#inhalt'), c);
     document.querySelectorAll('details > summary').forEach(s => { if (offeneDetails.has(s.textContent)) s.parentElement.open = true; });
     document.querySelectorAll('.liste').forEach((x, n) => x.scrollTop = listen[n] || 0);
     window.scrollTo(0, scroll);
@@ -1020,7 +1020,8 @@
   const AKTIONEN = {
     'aufstieg-start': el => {
       const i = +el.dataset.i, vorher = kopie(c);
-      delete vorher.bogen; delete vorher.aufstieg;
+      delete vorher.bogen; delete vorher.aufstieg; delete vorher.letzterAufstieg;
+      delete c.letzterAufstieg;
       c.aufstieg = { i, vorher };
       // Bisherige Stufen behalten ihren Wert: Alte, ungenutzte Würfe zählen beim festen Wert nicht.
       if (c.tp.modus !== 'wurf') c.tp = { modus: 'wurf', wuerfe: {} };
@@ -1032,9 +1033,16 @@
     'aufstieg-wurf': () => { const k = c.klassen[c.aufstieg.i]; c.tp.wuerfe[`${k.id}-${k.stufe}`] = w(R.klasse(k.id).tw); },
     'aufstieg-fertig': () => {
       if (!Object.values(c.tp.wuerfe).some(Boolean)) c.tp.modus = c.aufstieg.vorher.tp.modus;
+      const stufe = R.gesamtstufe(c);
+      c.letzterAufstieg = { vorher: c.aufstieg.vorher, stufe, an: false, aus: {} };
       delete c.aufstieg;
       setTimeout(() => window.scrollTo(0, 0), 0);
+      frage(`Du bist jetzt Stufe ${stufe}. Möchtest du die Seiten des Charakterbogens drucken, die sich geändert haben?`, 'Geänderte Seiten ansehen', 'Später').then(ja => {
+        if (!ja) return;
+        c.letzterAufstieg.an = true; schritt = 'bogen'; aendern(); window.scrollTo(0, 0);
+      });
     },
+    'aufstieg-druck-weg': () => { delete c.letzterAufstieg; },
     'aufstieg-zurueck': () => { Object.assign(c, c.aufstieg.vorher); delete c.aufstieg; },
     zufall: () => { zufallsCharakter(); setTimeout(() => window.scrollTo(0, 0), 0); },
     'name-zufall': () => { c.name = window.NAMEN.wuerfle({ ...namensWahl, spezies: R.spezies(c)?.name }); },
@@ -1115,6 +1123,10 @@
     if (el.id === 'zufall-unterklasse') { zufall.unterklasse = el.value; return; }
     if (el.id === 'zufall-spezies') { zufall.spezies = el.value; return; }
     if (el.id === 'zufall-stufe') { zufall.stufe = +el.value; render(); return; }
+    if (d.aufstiegsdruck) {
+      if (d.aufstiegsdruck === 'an') c.letzterAufstieg.an = el.checked; else c.letzterAufstieg.aus[d.aufstiegsdruck] = !el.checked;
+      aendern(); return;
+    }
     if (el.id === 'name-an') { namensWahl.an = el.checked; render(); return; }
     if (el.id.startsWith('name-')) { namensWahl[el.id.slice(5)] = el.value; return; }
     if (d.datei) { dateiLesen(el); return; }
