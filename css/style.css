@@ -306,7 +306,7 @@ fieldset.zielsicher p { flex: 1 1 100%; margin: 0; }
   .kartenblatt:last-child { break-after: auto; }
 }
 .kartenblaetter:empty { display: none; }
-@media print { .bogen > .blatt:has(+ .kartenblaetter:empty) { break-after: auto; } }
+@media print { .bogen > .blatt:has(+ .anhangvorschau + .kartenblaetter:empty) { break-after: auto; } }
 /* Schnittlinien zwischen den Karten. */
 .kartenblatt { position: relative; overflow: hidden; }
 .kartenblatt::before, .kartenblatt::after { content: ''; position: absolute; border: 0 dashed #999; }
@@ -351,10 +351,38 @@ table.attrvorschau th, table.attrvorschau td { padding: .2rem .6rem .2rem .3rem;
 table.attrvorschau thead th { font-size: .8rem; font-weight: 600; }
 table.attrvorschau tr.mehr { background: #fdf0d5; }
 table.attrvorschau small { color: #666; }
-@media (max-width: 500px) { table.attrvorschau th, table.attrvorschau td { padding-right: .25rem; font-size: .85rem; } }
+table.attrvorschau .kurz { display: none; text-decoration: none; }
+@media (max-width: 600px) {
+  table.attrvorschau { width: 100%; }
+  table.attrvorschau th, table.attrvorschau td { padding: .25rem .15rem; font-size: .85rem; white-space: normal; }
+  table.attrvorschau thead th { font-size: .75rem; }
+  table.attrvorschau small { display: block; font-size: .75rem; }
+  table.attrvorschau .lang { display: none; }
+  table.attrvorschau .kurz { display: inline; }
+}
 
 /* Bogen und Anhänge halten im Druck denselben Rand von 6 mm. Die Zauberkarten bleiben ohne Blattrand, damit ihr Format A6 ist. */
 @media screen { .blatt.metaseite { margin-top: 3rem; } }
 @media print {
   .bogen > .blatt.metaseite { break-before: page; page-break-before: always; }
 }
+
+/* Am Bildschirm zeigt die Vorschau die Anhänge als A4-Seiten; die Vorlagen dafür sind nur im Druck zu sehen. */
+@media screen {
+  .bogen > .blatt.anhang { display: none; }
+  .anhangvorschau { margin-top: 1.5rem; }
+  .anhangvorschau .blatt.vorschau { display: flex; flex-direction: column; box-sizing: border-box; width: 210mm; height: 297mm; margin: 0 auto 6mm; padding: 6mm; overflow: hidden; font-size: 10.5px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  .anhangvorschau .vspalten { display: flex; flex: 1; min-height: 0; gap: 1.2rem; }
+  .anhangvorschau .eng .vspalten { gap: .8rem; }
+  .anhangvorschau .vspalte { flex: 1; min-width: 0; height: 100%; overflow: hidden; columns: auto !important; }
+  .anhangvorschau .wtab { font-size: 8.6pt; line-height: 1.2; }
+  .anhangvorschau .wtab td { padding-top: 0; padding-bottom: 0; }
+  .anhangvorschau .tabellenseite p { font-size: 8.6pt; margin: .1rem 0; }
+  body.bogen-gross .anhangvorschau { zoom: 1 !important; }
+}
+@media print { .anhangvorschau { display: none !important; } }
+
+/* Die Kartenauswahl darf auf dem Telefon nicht breiter als der Schirm werden. */
+.kartenwahl { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.kartenwahl label, .kartenwahl .kartengrade { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.kartenwahl select { max-width: 100%; }

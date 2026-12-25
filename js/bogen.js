@@ -268,6 +268,7 @@
       if (art === 'eng') x.classList.toggle('eng', wert);
       if (art === 'schrift') { if (wert) x.style.setProperty('--schrift', wert + 'pt'); else x.style.removeProperty('--schrift'); }
     });
+    window.Vorschau.baue(document);
   });
 
   // − und + zählen die Munition herunter oder hoch.
@@ -307,6 +308,7 @@
       el.style.fontSize = groesse + 'cqw';
       while (el.scrollHeight > el.clientHeight + 1 && groesse > min) el.style.fontSize = (groesse -= .05).toFixed(2) + 'cqw';
     });
+    window.Vorschau.baue(wurzel);
   }
 
   window.Bogen = { html, anpassen };

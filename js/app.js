@@ -756,10 +756,11 @@
     if (!ids.length) return '';
     const vorher = R.berechne(alt).att, jetzt = R.berechne(c).att, max = def?.kat === 'EPIC_BOON' ? 30 : 20;
     const wert = v => `${v} <small>(${R.vz(R.mod(v))})</small>`;
+    const name = a => `<span class="lang">${esc(a.name)}</span><abbr class="kurz" title="${esc(a.name)}">${a.kurz}</abbr>`;
     const plus = asi ? [1, 2] : [1];
-    return `<table class="aufstieg attrvorschau"><thead><tr><th>Attribut</th><th>Jetzt</th>${plus.map(n => `<th>mit +${n}</th>`).join('')}<th>Deine Wahl</th></tr></thead><tbody>${C.ATTR.filter(a => ids.includes(a.id)).map(a => {
+    return `<table class="aufstieg attrvorschau"><thead><tr><th>Attribut</th><th>Jetzt</th>${plus.map(n => `<th>mit +${n}</th>`).join('')}<th>Wahl</th></tr></thead><tbody>${C.ATTR.filter(a => ids.includes(a.id)).map(a => {
       const v = vorher[a.id], n = jetzt[a.id];
-      return `<tr${n > v ? ' class="mehr"' : ''}><th>${esc(a.name)}</th><td>${wert(v)}</td>${plus.map(p => `<td>${v + p > max ? '–' : wert(v + p)}</td>`).join('')}<td>${n > v ? `<strong>${wert(n)}</strong>` : '–'}</td></tr>`;
+      return `<tr${n > v ? ' class="mehr"' : ''}><th>${name(a)}</th><td>${wert(v)}</td>${plus.map(p => `<td>${v + p > max ? '–' : wert(v + p)}</td>`).join('')}<td>${n > v ? `<strong>${wert(n)}</strong>` : '–'}</td></tr>`;
     }).join('')}</tbody></table><p class="klein">Höchstwert ${max}. In Klammern steht der Modifikator.</p>`;
   }
 
