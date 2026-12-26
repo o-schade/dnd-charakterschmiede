@@ -140,10 +140,10 @@
       // Notizspalte der Zauberliste: Materialkomponente und Würfel-Besonderheit; sonst die Herkunft des Zaubers.
       const notizFeld = (z, j, y) => {
         if (!z) return e(`sx${j}`, '', 484, y - 4, 138, 17, 'winzig');
-        const quelle = z.immer ? `stets (${z.quelle})` : z.quelle;
+        const quelle = z.merkmal ? 'über Merkmal' : z.immer ? `stets (${z.quelle})` : z.quelle;
         const hinweis = R.wuerfelHinweis(z.name, { mod: b.zauberwerte[0]?.mod || 0, anzahl: R.trickSchaden(z.d || {}, b.stufe)?.anzahl || 1 });
         const material = materialKurz(z.d?.komponenten);
-        const text = [hinweis, material && 'M: ' + material].filter(Boolean).join(' · ') || quelle;
+        const text = [z.merkmal && quelle, hinweis, material && 'M: ' + material].filter(Boolean).join(' · ') || quelle;
         if (text.length <= 36) return e('zn-' + z.name, text, 484, y - 4, 138, 17, 'winzig');
         // Längere Angaben brechen um und werden so weit verkleinert, dass sie in die Zeile passen.
         return t('zn-' + z.name, text, 484, y - 16, 138, 28, 'winzig materialfeld').replace('<textarea ', '<textarea data-groesse="0.95" data-min="0.45" ');

@@ -609,6 +609,8 @@
         } else t += `<h4>Vorbereitete Zauber (bis ${pl}. Grad)</h4>${zauberWahl(base + '.zauber', R.zauberliste(z.listen, 1, pl, z.extra), z.vorbereitet)}`;
         z.arkanum.forEach(g => { t += feld(`Mystisches Arkanum (${g}. Grad)`, select(`${base}.arkanum.${g}`, R.zauberliste(['hexenmeister'], g, g).map(x => x.name))); });
       }
+      const ueber = R.merkmalZauber(k);
+      if (ueber.length) t += `<h4>Über Merkmal wirkbar (nicht vorbereitet)</h4>${ueber.map(zauberDetail).join('')}`;
       const immer = R.immerVorbereitet(k);
       if (immer.length) t += `<h4>Stets vorbereitet (zählen nicht mit)</h4>${immer.map(zauberDetail).join('')}`;
       if (R.stilPlaetze(k).some(p => wk.kampfstil?.[p] === 'zauberkrieger')) t += `<h4>Kampfstil-Zaubertricks</h4>${zauberWahl(base + '.kriegerTricks', R.zauberliste([k.id === 'paladin' ? 'kleriker' : 'druide'], 0, 0), 2)}`;

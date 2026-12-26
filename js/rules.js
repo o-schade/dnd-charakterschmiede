@@ -385,6 +385,16 @@
     return uniq(out.map(kanon));
   }
 
+  // Zauber, die nur über ein Merkmal gewirkt werden: nicht vorbereitet, aber auf dem Bogen vermerkt.
+  function merkmalZauber(k) {
+    const out = [];
+    const add = tab => Object.entries(tab || {}).forEach(([s, l]) => { if (k.stufe >= Number(s)) out.push(...l); });
+    add(C.WIRKZAUBER[k.id]);
+    if (k.stufe >= 3) add(C.WIRKZAUBER[k.unterklasse]);
+    if (k.id === 'hexenmeister') (k.wahlen.anrufungen || []).forEach(n => { if (C.ANRUFUNGSZAUBER[n]) out.push(C.ANRUFUNGSZAUBER[n]); });
+    return uniq(out.map(kanon));
+  }
+
   function plaetze(c) {
     const wirker = c.klassen.filter(k => ['voll', 'halb', 'drittel'].includes(zauberDef(k)?.art));
     let normal = [];
@@ -439,6 +449,8 @@
     });
     const seen = new Map();
     for (const z of out) if (!seen.has(z.name) || z.immer) seen.set(z.name, z);
+    // Was man ohnehin kennt oder vorbereitet hat, bleibt so vermerkt.
+    c.klassen.forEach(k => merkmalZauber(k).forEach(n => { if (!seen.has(n)) seen.set(n, { name: n, quelle: klasse(k.id).name, immer: false, merkmal: true }); }));
     return [...seen.values()];
   }
 
@@ -687,7 +699,7 @@
   window.R = { trickSchaden, wuerfelHinweis, ruestungsHinweis, paketInhalt, BUENDEL, bezeichnung,
     DB, buildDB, wiederholbar, vergebeneTalente, doppelteTalente, herkunftstalente, talentOptionen, kanon, klasse, spezies, hintergrund, gesamtstufe, uebungsbonus, mod, vz, uniq, ASI_STUFEN, stilPlaetze, talentListe,
     attribute, boostErlaubt, fertigkeitsquellen, geuebteFertigkeiten, expertisePlaetze, werkzeuge, ruestungsuebungen, sprachen, inventar, geld, preis,
-    startStufenGeld, trefferpunkte, zauberInfo, zauberliste, immerVorbereitet, plaetze, alleZauber, maxGrad, alleListen, merkmale, berechne,
+    startStufenGeld, trefferpunkte, zauberInfo, zauberliste, immerVorbereitet, merkmalZauber, plaetze, alleZauber, maxGrad, alleListen, merkmale, berechne,
     asiAttribute, asiZiel, unterklasseVon, wahlAnzahl, zauberDef
   };
 })();

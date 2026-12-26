@@ -208,6 +208,24 @@
     'Krieger der Elemente': { 3: ['Elementalismus'] },
     'Krieger der Schatten': { 3: ['Einfache Illusion'] }
   };
+  // Zauber, die ein Merkmal wirken lässt, ohne sie vorzubereiten (Klasse oder Unterklasse, ab Stufe).
+  const WIRKZAUBER = {
+    druide: { 2: ['Vertrauten finden'] },
+    'Pfad des Wilden Herzens': { 3: ['Tiersinn', 'Mit Tieren sprechen'], 10: ['Einswerden mit der Natur'] },
+    'Seher': { 10: ['Unsichtbares sehen'] },
+    'Krieger der Schatten': { 3: ['Dunkelheit'] },
+    'Feenwanderer': { 11: ['Feenwesen beschwören'] },
+    'Phantom': { 9: ['Mit Toten sprechen', 'Vorahnung'] },
+    'Schattenzauberei': { 6: ['Tier herbeirufen'] },
+    'Alchemist': { 9: ['Schwache Genesung'], 15: ['Tashas Brodelnder Kessel'] },
+    'Kartograf': { 15: ['Weg finden'] }
+  };
+  const ANRUFUNGSZAUBER = {
+    'Aufsteigender Schritt': 'Schweben', 'Außerweltlicher Sprung': 'Springen', 'Gabe der Tiefen': 'Wasser atmen', 'Grabesflüstern': 'Mit Toten sprechen',
+    'Maske der vielen Gesichter': 'Selbstverkleidung', 'Meister der myriaden Formen': 'Gestalt verändern', 'Mit den Schatten verschmelzen': 'Unsichtbarkeit',
+    'Neblige Visionen': 'Lautloses Trugbild', 'Pakt der Kette': 'Vertrauten finden', 'Schattenrüstung': 'Magierrüstung',
+    'Unholdische Vitalität': 'Falsches Leben', 'Visionen von fernen Gefilden': 'Arkanes Auge'
+  };
   const UNTERKLASSENZAUBER = {
     'Domäne des Lebens': { 3: list('Beistand, Schwache Genesung, Segnen, Wunden heilen'), 5: list('Massen-Heilendes Wort, Wiederbeleben'), 7: list('Aura des Lebens, Todesschutz'), 9: list('Massen-Wunden heilen, Vollständige Genesung') },
     'Schwur der Hingabe': { 3: list('Schild des Glaubens, Schutz vor Gut und Böse'), 5: list('Beistand, Zone der Wahrheit'), 9: list('Leuchtfeuer der Hoffnung, Magie bannen'), 13: list('Bewegungsfreiheit, Hüter des Glaubens'), 17: list('Flammenschlag, Heiliges Gespräch') },
@@ -391,6 +409,6 @@
 
   window.CORE = {
     ATTR, FERTIGKEITEN, WERKZEUGE, WERKZEUGGRUPPEN, ZUSATZGEGENSTAENDE, SPRACHEN_STANDARD, SPRACHEN_SELTEN, GESINNUNGEN,
-    PLAETZE_VOLL, PLAETZE_HALB, PAKT, KLASSEN, KLASSENZAUBER, MERKMALZAUBER, UNTERKLASSENZAUBER, LAENDER, ANRUFUNGEN, METAMAGIE, SPEZIES, HINTERGRUENDE
+    PLAETZE_VOLL, PLAETZE_HALB, PAKT, KLASSEN, KLASSENZAUBER, MERKMALZAUBER, WIRKZAUBER, ANRUFUNGSZAUBER, UNTERKLASSENZAUBER, LAENDER, ANRUFUNGEN, METAMAGIE, SPEZIES, HINTERGRUENDE
   };
 })();
