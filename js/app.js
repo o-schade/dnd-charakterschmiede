@@ -42,6 +42,8 @@
     return g.length < 2 ? `<div class="chips">${liste.map(knopf).join('')}</div>` : g.map(([b, l]) => `<h5 class="buch">${b}</h5><div class="chips">${l.map(knopf).join('')}</div>`).join('');
   };
   // Einträge sind [Wert, Beschriftung, gesperrt, Buch].
+  // Sperrt in einer Auswahl die Talente, die der Charakter schon hat.
+  const talentFrei = (liste, key) => { const weg = R.vergebeneTalente(c, key); return liste.map(t => [t[0], t[1], weg.includes(t[0]), t[3]]); };
   const talentOption = t => [t.name, t.kat === 'DARK' ? `${t.name} (Dunkle Gabe)` : t.kat === 'MARK' ? `${t.name} (Drachenmal)` : t.name, false, buch(t)];
 
   const neu = () => ({
@@ -153,15 +155,19 @@
     const n = gew.filter(x => namen.includes(x)).length;
     const grade = [...new Set(liste.map(z => z.stufe))].sort((a, b) => a - b);
     const t = tausch(path, gew);
+    const m = path.match(/^klassen\.(\d+)\.wahlen\.(tricks|zauber)$/);
+    const stets = new Set(m ? R.immerVorbereitet(c.klassen[+m[1]]) : []);
+    const doppelt = gew.filter(x => stets.has(x));
+    const stetsInfo = doppelt.length ? `<p class="hinweis">${doppelt.map(esc).join(', ')}: hast du durch ein Merkmal schon stets vorbereitet. Wähle ${doppelt.length > 1 ? 'sie' : 'ihn'} ab, um einen anderen Zauber zu nehmen.</p>` : '';
     const tauschInfo = !t ? '' : t.art === 'buch' ? '<p class="klein tausch">🔒 Bisherige Einträge im Zauberbuch bleiben.</p>'
       : t.weg >= t.grenze ? `<p class="hinweis tausch">🔒 Du hast <strong>${t.raus.map(esc).join(', ')}</strong> abgewählt. Mehr als ${t.grenze} alten ${t.art === 'tricks' ? 'Zaubertrick' : 'Zauber'} darfst du nicht tauschen, darum sind die übrigen gesperrt. Mit „Zurücksetzen“ fängst du neu an.</p>`
       : `<p class="klein tausch">Du darfst ${t.grenze} alten ${t.art === 'tricks' ? 'Zaubertrick' : 'Zauber'} tauschen: erst den alten abwählen, dann den neuen wählen.</p>`;
-    return `<div class="zaehler ${n === max ? 'ok' : 'offen'}">${n} / ${max} gewählt</div>` + tauschInfo + grade.map(g => {
+    return `<div class="zaehler ${n === max ? 'ok' : 'offen'}">${n} / ${max} gewählt</div>` + stetsInfo + tauschInfo + grade.map(g => {
       const inGrad = sicht.filter(x => DB.zauberMap.get(x).stufe === g);
       if (!inGrad.length) return '';
       return `<h5>${g ? g + '. Grad' : 'Zaubertricks'}</h5><div class="chips">${inGrad.map(w => {
-        const an = gew.includes(w), weg = an ? !!t?.fest(w) : n >= max;
-        return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(weg && an ? 'Schon ausgetauscht: Dieser Zauber bleibt' : info[w])}"><input type="checkbox" id="z-${path}-${namen.indexOf(w)}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${an && weg ? '🔒 ' : ''}${esc(w)}${INFO}</label>`;
+        const an = gew.includes(w), weg = an ? !!t?.fest(w) && !stets.has(w) : n >= max || stets.has(w);
+        return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(weg && an ? 'Schon ausgetauscht: Dieser Zauber bleibt' : !an && stets.has(w) ? 'Schon stets vorbereitet' : info[w])}"><input type="checkbox" id="z-${path}-${namen.indexOf(w)}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${an && weg ? '🔒 ' : ''}${esc(w)}${INFO}</label>`;
       }).join('')}</div>`;
     }).join('') + gew.filter(x => namen.includes(x)).map(zauberDetail).join('');
   };
@@ -252,6 +258,7 @@
       if (sp.werkzeugWahl && !c.spezies.werkzeug) o.spezies.push('Werkzeug');
       if (sp.talentWahl && !c.spezies.talent) o.spezies.push('Herkunftstalent');
     }
+    R.doppelteTalente(c).forEach(n => o[sp?.talentWahl && c.spezies.talent === n ? 'spezies' : 'wahlen'].push(`Talent „${n}“ ist doppelt gewählt`));
     fehlt('spezies', anz(c.sprachen), 2, 'Sprachen');
     fehlt('attribute', C.ATTR.filter(a => c.werte.zuweisung[a.id]).length, 6, 'Werte zuweisen');
     if (c.werte.methode === 'punkt' && punkte() > 27) o.attribute.push('Mehr als 27 Punkte verbraucht');
@@ -387,7 +394,7 @@
       return wahl + karte('Eigener Hintergrund (Spielleiterhandbuch 2024)', `
         ${feld('Name des Hintergrunds', eingabe('hintergrund.name', 'text', 'placeholder="z. B. Leuchtturmwärter"'))}
         <h4>1. Drei Attribute</h4>${attrAuswahl()}
-        <h4>2. Ein Herkunftstalent</h4>${select('hintergrund.talent', herkunftstalente)}
+        <h4>2. Ein Herkunftstalent</h4>${select('hintergrund.talent', talentFrei(herkunftstalente, 'hg'))}
         ${h.talent ? md(DB.talentMap.get(h.talent)?.text || '') : ''}
         <h4>3. Zwei Fertigkeiten</h4>${auswahl('hintergrund.skills', Object.keys(C.FERTIGKEITEN), 2)}
         <h4>4. Ein Werkzeug</h4>${select('hintergrund.werkzeug', C.WERKZEUGE)}
@@ -399,7 +406,7 @@
       <dl><dt>Attribute</dt><dd>${hg.attribute.map(attrName).join(', ')}</dd>
       <dt>Talent</dt><dd>${esc(hg.talent)}${hg.talentListe ? ` (${esc(R.klasse(hg.talentListe)?.name)})` : ''}</dd>
       <dt>Fertigkeiten</dt><dd>${hg.skills.map(esc).join(', ')}</dd></dl>
-      ${wahlTalente.length ? feld('Talent wählen', `<select data-bind="hintergrund.talentOption" id="f-hintergrund.talentOption">${optionen(wahlTalente.map(n => talentOption(DB.talentMap.get(n))), t => t[3], t => option(t[0], t[1], hg.talent))}</select>`) : ''}
+      ${wahlTalente.length ? feld('Talent wählen', `<select data-bind="hintergrund.talentOption" id="f-hintergrund.talentOption">${optionen(talentFrei(wahlTalente.map(n => talentOption(DB.talentMap.get(n))), 'hg'), t => t[3], t => option(t[0], t[1], hg.talent, t[2]))}</select>`) : ''}
       ${basis.werkzeugGruppe ? feld('Werkzeug', select('hintergrund.werkzeug', C.WERKZEUGGRUPPEN[basis.werkzeugGruppe])) : `<p>Werkzeug: ${esc(hg.werkzeug)}</p>`}
       ${details('Talent: ' + esc(hg.talent), md(DB.talentMap.get(hg.talent)?.text || ''))}`);
   }
@@ -427,7 +434,7 @@
         ${sp.skillN > 1 ? feld('Zweite Fertigkeit', select('spezies.skill2', sp.skillWahl.filter(x => x !== c.spezies.skill))) : ''}
         ${sp.werkzeugWahl ? feld('Werkzeug', select('spezies.werkzeug', C.WERKZEUGE)) : ''}
         ${sp.trickWahl ? feld('Zaubertrick (Feengabe)', select('spezies.trick', R.uniq([sp.trickStandard, ...R.zauberliste(sp.trickWahl, 0, 0).map(x => x.name)]), null)) : ''}
-        ${sp.talentWahl ? feld('Herkunftstalent', select('spezies.talent', herkunft)) : ''}
+        ${sp.talentWahl ? feld('Herkunftstalent', select('spezies.talent', talentFrei(herkunft, 'spezies'))) : ''}
         <h4>Merkmale</h4>${(sp.merkmale || []).map(m => `<p><strong>${esc(m.name)}${m.ab > 1 ? ` (ab Stufe ${m.ab})` : ''}:</strong> ${esc(m.text)}</p>`).join('')}`);
     }
     return out + karte('Sprachen', `<p class="klein">Gemeinsprache plus zwei Standardsprachen.</p>${auswahl('sprachen', C.SPRACHEN_STANDARD, 2)}`);
@@ -529,7 +536,7 @@
           return `<label class="option${an ? ' an' : ''}"><input type="checkbox" id="inv-${n}" data-list="${base}.anrufungen" value="${esc(a.name)}"${an ? ' checked' : ''}${!an && gew.length >= max ? ' disabled' : ''}><strong>${esc(a.name)}</strong><span>${esc(a.text)}</span></label>`;
         }).join('') + '</div>';
         gew.forEach((n, j) => {
-          if (n === 'Lektionen der Ältesten') t += feld('Lektionen der Ältesten: Herkunftstalent', select(`${base}.invTalent.${j}`, R.herkunftstalente().map(talentOption)));
+          if (n === 'Lektionen der Ältesten') t += feld('Lektionen der Ältesten: Herkunftstalent', select(`${base}.invTalent.${j}`, talentFrei(R.herkunftstalente().map(talentOption), `inv-${j}`)));
         });
         block('anrufungen', max, t);
       }
@@ -552,7 +559,7 @@
       }
       R.ASI_STUFEN(k).forEach(s => {
         const epic = s === 19;
-        const genommen = b.talente.filter(x => x.key !== `asi-${k.id}-${s}` && !['Begabt', 'Attributswerterhöhung'].includes(x.name)).map(x => x.name);
+        const genommen = R.vergebeneTalente(c, `asi-${k.id}-${s}`);
         // Voraussetzungen: Folgetalente nur mit dem Grundtalent, höchstens ein Drachenmal.
         const andere = b.talente.filter(x => x.key !== `asi-${k.id}-${s}`).map(x => DB.talentMap.get(x.name)).filter(Boolean);
         const erfuellt = x => (!x.braucht || andere.some(y => y.name === x.braucht)) && (!x.brauchtKat || andere.some(y => y.kat === x.brauchtKat)) && (x.kat !== 'MARK' || !andere.some(y => y.kat === 'MARK'));
@@ -623,8 +630,9 @@
     b.talente.filter(t => t.name === 'Eingeweihter der Magie').forEach(t => {
       const base = `talentWahl.${t.key}`, w = c.talentWahl[t.key] || {};
       const liste = t.liste || w.liste;
+      const andereListen = b.talente.filter(x => x.name === t.name && x.key !== t.key).map(x => x.liste || c.talentWahl[x.key]?.liste);
       out += karte(`Eingeweihter der Magie <small>(${esc(t.quelle)})</small>`, `<div class="zeile">
-        ${t.liste ? `<p>Zauberliste: ${esc(R.klasse(t.liste).name)}</p>` : feld('Zauberliste', select(base + '.liste', [['kleriker', 'Kleriker'], ['druide', 'Druide'], ['magier', 'Magier']]))}
+        ${t.liste ? `<p>Zauberliste: ${esc(R.klasse(t.liste).name)}</p>` : feld('Zauberliste', select(base + '.liste', [['kleriker', 'Kleriker'], ['druide', 'Druide'], ['magier', 'Magier']].map(x => [...x, andereListen.includes(x[0])])))}
         ${feld('Attribut', select(base + '.attr', [['int', 'Intelligenz'], ['wis', 'Weisheit'], ['cha', 'Charisma']]))}</div>
         ${liste ? `<h4>2 Zaubertricks</h4>${zauberWahl(base + '.tricks', R.zauberliste([liste], 0, 0), 2)}
         ${feld('Zauber 1. Grades', select(base + '.zauber', R.zauberliste([liste], 1, 1).map(x => x.name)))}${zauberDetail(w.zauber)}` : ''}`);

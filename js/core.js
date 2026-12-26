@@ -196,6 +196,18 @@
     paladin: { 2: ['Göttliches Niederstrecken'], 5: ['Reittier finden'] },
     hexenmeister: { 9: ['Kontakt zu anderen Ebenen'] }
   };
+  // Zauber, die ein Merkmal nur im Fließtext verleiht (Klasse oder Unterklasse, ab Stufe).
+  const MERKMALZAUBER = {
+    barde: { 20: ['Wort der Macht: Heilung', 'Wort der Macht: Tod'] },
+    'Schule des Zauberbanns': { 3: ['Person bezaubern', 'Spiegelbilder'], 6: ['Befehl'] },
+    'Zirkel der Sterne': { 3: ['Göttliche Führung', 'Lenkendes Geschoss'] },
+    'Großer-Alter-Schutzherr': { 10: ['Verwünschen'] },
+    'Psi-Krieger': { 18: ['Telekinese'] },
+    'Bannmagier': { 10: ['Gegenzauber', 'Magie bannen'] },
+    'Illusionist': { 3: ['Einfache Illusion'], 6: ['Feenwesen beschwören', 'Tier beschwören'] },
+    'Krieger der Elemente': { 3: ['Elementalismus'] },
+    'Krieger der Schatten': { 3: ['Einfache Illusion'] }
+  };
   const UNTERKLASSENZAUBER = {
     'Domäne des Lebens': { 3: list('Beistand, Schwache Genesung, Segnen, Wunden heilen'), 5: list('Massen-Heilendes Wort, Wiederbeleben'), 7: list('Aura des Lebens, Todesschutz'), 9: list('Massen-Wunden heilen, Vollständige Genesung') },
     'Schwur der Hingabe': { 3: list('Schild des Glaubens, Schutz vor Gut und Böse'), 5: list('Beistand, Zone der Wahrheit'), 9: list('Leuchtfeuer der Hoffnung, Magie bannen'), 13: list('Bewegungsfreiheit, Hüter des Glaubens'), 17: list('Flammenschlag, Heiliges Gespräch') },
@@ -379,6 +391,6 @@
 
   window.CORE = {
     ATTR, FERTIGKEITEN, WERKZEUGE, WERKZEUGGRUPPEN, ZUSATZGEGENSTAENDE, SPRACHEN_STANDARD, SPRACHEN_SELTEN, GESINNUNGEN,
-    PLAETZE_VOLL, PLAETZE_HALB, PAKT, KLASSEN, KLASSENZAUBER, UNTERKLASSENZAUBER, LAENDER, ANRUFUNGEN, METAMAGIE, SPEZIES, HINTERGRUENDE
+    PLAETZE_VOLL, PLAETZE_HALB, PAKT, KLASSEN, KLASSENZAUBER, MERKMALZAUBER, UNTERKLASSENZAUBER, LAENDER, ANRUFUNGEN, METAMAGIE, SPEZIES, HINTERGRUENDE
   };
 })();

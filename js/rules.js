@@ -56,6 +56,11 @@
   // Drachenmale gibt es auf Stufe 1 nur durch passende Hintergründe, daher fehlen sie hier.
   const herkunftstalente = () => DB.talente.filter(t => t.kat === 'ORIGIN' || t.kat === 'DARK');
   const talentOptionen = h => (h.talentOptionen || []).flatMap(n => n === '@DARK' ? DB.talente.filter(t => t.kat === 'DARK').map(t => t.name) : n);
+  const wiederholbar = name => /Kann wiederholt werden/i.test(DB.talentMap.get(name)?.text || '');
+  // Talente, die schon aus anderen Quellen stammen und nicht noch einmal gewählt werden dürfen.
+  const vergebeneTalente = (c, ohne) => talentListe(c).filter(t => t.key !== ohne && !wiederholbar(t.name)).map(t => t.name);
+  // Talente, die trotzdem doppelt vorkommen (z. B. nach einem Wechsel des Hintergrunds).
+  const doppelteTalente = c => { const l = talentListe(c).map(t => t.name).filter(n => !wiederholbar(n)); return uniq(l.filter((n, i) => l.indexOf(n) !== i)); };
   // Talente mit ihrer Definition und den dazu gespeicherten Wahlen.
   const talentDetails = c => talentListe(c).map(t => ({ t, def: DB.talentMap.get(t.name) || {}, w: c.talentWahl[t.key] || {} }));
 
@@ -371,8 +376,10 @@
     const out = [];
     const add = tab => Object.entries(tab || {}).forEach(([s, l]) => { if (k.stufe >= Number(s)) out.push(...l); });
     add(C.KLASSENZAUBER[k.id] || klasse(k.id).zauberImmer);
+    add(C.MERKMALZAUBER[k.id]);
     if (k.stufe >= 3) {
       add(DB.unterklassen.find(u => u.klasse === k.id && u.name === k.unterklasse)?.zauber);
+      add(C.MERKMALZAUBER[k.unterklasse]);
       if (k.id === 'druide' && k.unterklasse === 'Zirkel des Landes') add(C.LAENDER[k.wahlen.land]);
     }
     return uniq(out.map(kanon));
@@ -678,7 +685,7 @@
   }
 
   window.R = { trickSchaden, wuerfelHinweis, ruestungsHinweis, paketInhalt, BUENDEL, bezeichnung,
-    DB, buildDB, herkunftstalente, talentOptionen, kanon, klasse, spezies, hintergrund, gesamtstufe, uebungsbonus, mod, vz, uniq, ASI_STUFEN, stilPlaetze, talentListe,
+    DB, buildDB, wiederholbar, vergebeneTalente, doppelteTalente, herkunftstalente, talentOptionen, kanon, klasse, spezies, hintergrund, gesamtstufe, uebungsbonus, mod, vz, uniq, ASI_STUFEN, stilPlaetze, talentListe,
     attribute, boostErlaubt, fertigkeitsquellen, geuebteFertigkeiten, expertisePlaetze, werkzeuge, ruestungsuebungen, sprachen, inventar, geld, preis,
     startStufenGeld, trefferpunkte, zauberInfo, zauberliste, immerVorbereitet, plaetze, alleZauber, maxGrad, alleListen, merkmale, berechne,
     asiAttribute, asiZiel, unterklasseVon, wahlAnzahl, zauberDef
