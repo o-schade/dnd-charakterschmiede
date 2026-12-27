@@ -386,3 +386,11 @@ fieldset.aufstiegsdruck p { margin: .4rem 0; }
 }
 @media screen { .anhangvorschau .blatt.nichtdabei { opacity: .3; } }
 #sl-eigene { max-width: 100%; }
+
+/* Umbrüche nur VOR dem nächsten gedruckten Blatt, nie hinter dem letzten: Sonst hängt je nach Browser und
+   Einstellung eine leere Seite am Ende, weil die nachfolgenden Anhänge abgewählt sind. */
+@media print {
+  .bogen > .blatt { break-after: auto !important; page-break-after: auto !important; }
+  .bogen > .blatt ~ .blatt { break-before: page; page-break-before: always; }
+  .bogen > .blatt ~ .kartenblaetter > .kartenblatt:first-child { break-before: page; page-break-before: always; }
+}
