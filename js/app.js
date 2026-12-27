@@ -381,7 +381,8 @@
   // ---------- Schritt: Klasse ----------
   function sKlasse() {
     const gesamt = R.gesamtstufe(c);
-    return zufallKarte() + c.klassen.map((k, i) => {
+    // Die Inhalte stehen gleich beim Öffnen oben, damit man die Buchdatei nicht suchen muss.
+    return sInhalte() + zufallKarte() + c.klassen.map((k, i) => {
       const d = R.klasse(k.id);
       const andere = c.klassen.filter((_, j) => j !== i).map(x => x.id);
       const unter = DB.unterklassen.filter(u => u.klasse === k.id).sort((a, b) => a.name.localeCompare(b.name, 'de')).map(u => [u.name, u.name, false, buch(u)]);
