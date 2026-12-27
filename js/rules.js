@@ -286,6 +286,55 @@
       .map(l => ({ art: l[0].art, name: l[0].name, pfade: l.map(g => g.pfad).filter(Boolean), quellen: uniq(l.map(g => g.quelle)) }));
   }
 
+  // ---------- Stufe gesenkt ----------
+  // Wahlen, die zur Stufe nicht mehr passen, werden beiseitegelegt (k.ruhend) und kommen beim Aufsteigen zurück.
+  // Unbekannte Namen bleiben unangetastet (z. B. solange ein Paket fehlt).
+  function bereinigen(c) {
+    let geaendert = false;
+    c.klassen.forEach(k => {
+      const def = klasse(k.id);
+      if (!def) return;
+      const w = k.wahlen, ruhend = k.ruhend || {}, steigt = k.stufe > (k.geprueft ?? k.stufe);
+      const z = zauberDef(k) ? zauberInfo(c, k) : null, uk = unterklasseVon(k);
+      const passt = (key, max, erlaubt = () => true) => {
+        const ist = w[key] || [], zurueck = steigt ? (ruhend[key] || []).filter(x => !ist.includes(x)) : [];
+        const neu = [], weg = [];
+        [...ist, ...zurueck].forEach(x => (neu.length < max && erlaubt(x, neu) ? neu : weg).push(x));
+        const rest = uniq([...weg, ...(steigt ? [] : ruhend[key] || [])]).filter(x => !neu.includes(x));
+        if (neu.join('|') !== ist.join('|')) { w[key] = neu; geaendert = true; }
+        if (rest.join('|') !== (ruhend[key] || []).join('|')) { if (rest.length) ruhend[key] = rest; else delete ruhend[key]; geaendert = true; }
+      };
+      const grad = n => { const s = DB.zauberMap.get(kanon(n)); return !s || (!!z && s.stufe <= z.maxGrad); };
+      // Unterklassenwirker ohne gewählte bzw. geladene Unterklasse nicht anfassen.
+      if (z || (!def.zauber && k.stufe < 3)) {
+        passt('tricks', z ? z.tricks : 0);
+        passt('buch', z?.buch || 0, grad);
+        passt('zauber', z ? z.vorbereitet : 0, grad);
+      }
+      const krieger = stilPlaetze(k).some(p => w.kampfstil?.[p] === 'zauberkrieger');
+      passt('kriegerTricks', krieger ? 2 : 0);
+      if (expertisePlaetze(k) || ['barde', 'schurke', 'waldlaeufer', 'magier'].includes(k.id)) passt('expertise', expertisePlaetze(k));
+      if (def.meisterschaft) passt('meisterschaft', def.meisterschaft[k.stufe - 1]);
+      if (k.id === 'barde') { passt('wissen', k.stufe >= 3 ? 3 : 0); passt('entdeckungen', k.stufe >= 6 ? 2 : 0, grad); }
+      if (k.id === 'waldlaeufer') passt('sprachen', k.stufe >= 2 ? 2 : 0);
+      if (k.id === 'zauberer') passt('metamagie', k.stufe >= 17 ? 6 : k.stufe >= 10 ? 4 : k.stufe >= 2 ? 2 : 0);
+      if (k.id === 'hexenmeister') {
+        passt('anrufungen', def.werte['Schauerliche Anrufungen'][k.stufe - 1], (n, schon) => {
+          const a = C.ANRUFUNGEN.find(x => x.name === n);
+          return !a || (k.stufe >= a.ab && (!a.braucht || schon.includes(a.braucht) || (w.anrufungen || []).includes(a.braucht)));
+        });
+        Object.keys(w.arkanum || {}).forEach(g => { if (w.arkanum[g] && k.stufe < 11 + 2 * (g - 6)) { (ruhend.arkanum ||= {})[g] = w.arkanum[g]; delete w.arkanum[g]; geaendert = true; } });
+        Object.keys(ruhend.arkanum || {}).forEach(g => { if (steigt && k.stufe >= 11 + 2 * (g - 6)) { (w.arkanum ||= {})[g] ||= ruhend.arkanum[g]; delete ruhend.arkanum[g]; geaendert = true; } });
+      }
+      (def.auswahlen || []).forEach(a => passt(a.key, wahlAnzahl(k, a), x => a.gruppen.some(g => k.stufe >= g.ab && g.werte.includes(x))));
+      if (uk?.auswahl) passt(uk.auswahl.key, wahlAnzahl(k, uk.auswahl));
+      if (ruhend.arkanum && !Object.keys(ruhend.arkanum).length) delete ruhend.arkanum;
+      if (Object.keys(ruhend).length) k.ruhend = ruhend; else delete k.ruhend;
+      if (k.geprueft !== k.stufe) { k.geprueft = k.stufe; geaendert = true; }
+    });
+    return geaendert;
+  }
+
   function expertisePlaetze(k) {
     const s = k.stufe;
     if (k.id === 'barde') return (s >= 2 ? 2 : 0) + (s >= 9 ? 2 : 0);
@@ -796,7 +845,7 @@
   }
 
   window.R = { trickSchaden, wuerfelHinweis, ruestungsHinweis, paketInhalt, BUENDEL, bezeichnung,
-    DB, buildDB, gaben, belegt, doppelte, wiederholbar, vergebeneTalente, doppelteTalente, herkunftstalente, talentOptionen, kanon, klasse, spezies, hintergrund, gesamtstufe, uebungsbonus, mod, vz, uniq, ASI_STUFEN, stilPlaetze, talentListe,
+    DB, buildDB, bereinigen, gaben, belegt, doppelte, wiederholbar, vergebeneTalente, doppelteTalente, herkunftstalente, talentOptionen, kanon, klasse, spezies, hintergrund, gesamtstufe, uebungsbonus, mod, vz, uniq, ASI_STUFEN, stilPlaetze, talentListe,
     attribute, boostErlaubt, fertigkeitsquellen, geuebteFertigkeiten, expertisePlaetze, werkzeuge, ruestungsuebungen, sprachen, inventar, geld, preis,
     startStufenGeld, trefferpunkte, zauberInfo, zauberliste, immerVorbereitet, merkmalZauber, plaetze, alleZauber, maxGrad, alleListen, merkmale, berechne,
     asiAttribute, asiZiel, unterklasseVon, wahlAnzahl, zauberDef

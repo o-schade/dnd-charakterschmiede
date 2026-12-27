@@ -74,7 +74,7 @@
       delete b.modus; delete b.plus1; delete b.plus2;
     }
     out.klassen = (c.klassen?.length ? c.klassen : neu().klassen).filter(k => R.klasse(k.id))
-      .map(k => ({ id: k.id, stufe: Math.min(20, Math.max(1, Number(k.stufe) || 1)), unterklasse: k.unterklasse || '', wahlen: k.wahlen || {} }));
+      .map(k => ({ id: k.id, stufe: Math.min(20, Math.max(1, Number(k.stufe) || 1)), unterklasse: k.unterklasse || '', wahlen: k.wahlen || {}, ...(k.ruhend && { ruhend: k.ruhend }), ...(k.geprueft && { geprueft: k.geprueft }) }));
     if (!out.klassen.length) out.klassen = neu().klassen;
     return out;
   };
@@ -1012,6 +1012,12 @@
       karte('Übersicht für den Spielleiterschirm', '<p>Hier entsteht eine A4-Seite mit den wichtigsten Werten der Gruppe. Welche Angaben darauf kommen, ist noch offen.</p>');
   }
 
+  // Was wegen einer niedrigeren Stufe gerade nicht zählt.
+  function ruhendHinweis() {
+    const namen = R.uniq(c.klassen.flatMap(k => Object.values(k.ruhend || {}).flatMap(x => Array.isArray(x) ? x : Object.values(x))));
+    return namen.length && schritt !== 'spielleiter' && schritt !== 'nachschlagen' ? `<p class="hinweis">Für diese Stufe nicht verfügbar und deshalb nicht auf dem Bogen: ${namen.map(esc).join(', ')}. Steigst du wieder auf, sind sie zurück.</p>` : '';
+  }
+
   // ---------- Rahmen ----------
   const SCHRITTE = [['klasse', 'Klasse', sKlasse], ['hintergrund', 'Hintergrund', sHintergrund], ['spezies', 'Spezies', sSpezies], ['attribute', 'Attribute', sAttribute],
     ['wahlen', 'Entscheidungen', sWahlen], ['zauber', 'Zauber', sZauber], ['ausruestung', 'Ausrüstung', sAusruestung], ['details', 'Details', sDetails],
@@ -1024,6 +1030,7 @@
     const listen = [...document.querySelectorAll('.liste')].map(x => x.scrollTop);
     const offeneDetails = new Set([...document.querySelectorAll('details:not(.erkl)[open] > summary')].map(x => x.textContent));
     zauberUmbenennen();
+    if (R.bereinigen(c)) speichern();
     const o = offen();
     $('#charwahl').innerHTML = Object.values(chars).map(x => option(x.id, x.name || 'Unbenannter Charakter', c.id)).join('');
     $('#nav').innerHTML = SCHRITTE.map(([id, label]) => `<button class="${schritt === id ? 'an' : ''}" data-schritt="${id}">${label}${o[id]?.length ? `<b title="${esc(o[id].join('\n'))}">${o[id].length}</b>` : ''}</button>`).join('');
@@ -1032,6 +1039,7 @@
     const reiter = $('#nav button.an');
     $('#nav').scrollLeft = reiter.offsetLeft - ($('#nav').clientWidth - reiter.offsetWidth) / 2;
     $('#inhalt').innerHTML = (speicherFehler ? '<p class="warnung">Speichern im Browser nicht möglich. Bitte sichere den Charakter über „Exportieren“.</p>' : '') +
+      ruhendHinweis() +
       (o[schritt]?.length ? `<p class="hinweis">Noch offen: ${o[schritt].map(esc).join(' · ')}</p>` : '') + SCHRITTE[i][2]() +
       (i < 8 ? `<div class="weiter">${i > 0 ? `<button data-schritt="${SCHRITTE[i - 1][0]}">← ${SCHRITTE[i - 1][1]}</button>` : '<span></span>'}<button class="primaer" data-schritt="${SCHRITTE[i + 1][0]}">${SCHRITTE[i + 1][1]} →</button></div>` : '');
     erklaerungen();
