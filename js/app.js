@@ -284,7 +284,19 @@
   // ---------- Zufälliger Charakter ----------
   const zufall = { stufe: null, klasse: '', spezies: '', unterklasse: '' };
   const eins = l => l[Math.floor(Math.random() * l.length)];
+  // Bücher, aus denen gewürfelt wird. Abgewählte werden gemerkt, damit neue Pakete zunächst mitzählen.
+  const ohneBuecher = new Set(laden('dnd.zufallohne', []));
+  const zufallsBuecher = () => R.uniq([...DB.klassen, ...DB.unterklassen, ...DB.spezies, ...DB.hintergruende, ...DB.talente].map(buch))
+    .sort((a, b) => ((BUECHER.indexOf(a) + 1) || 9) - ((BUECHER.indexOf(b) + 1) || 9));
+  const erlaubtesBuch = x => !ohneBuecher.has(buch(x));
+  // Gibt es in den gewählten Büchern nichts Passendes (z. B. Klassen), zählen alle.
+  const ausBuechern = liste => { const l = liste.filter(erlaubtesBuch); return l.length ? l : liste; };
+  const werteAusBuechern = werte => { const l = werte.filter(v => { const x = DB.talentMap.get(v) || DB.zauberMap.get(v); return !x || erlaubtesBuch(x); }); return l.length ? l : werte; };
+
   function zufallKarte() {
+    const buecher = zufallsBuecher();
+    const buchWahl = buecher.length < 2 ? '' : `<fieldset class="zufallbuecher"><legend>Aus diesen Büchern würfeln</legend>${buecher.map((b, i) => `<label><input type="checkbox" id="zufall-buch-${i}" data-zufallbuch="${esc(b)}"${ohneBuecher.has(b) ? '' : ' checked'}> ${esc(b)}</label>`).join('')}
+      <small class="klein">Hat ein Buch zu etwas nichts zu bieten, etwa keine Klassen, wird dafür aus den anderen gewürfelt.</small></fieldset>`;
     const stufe = zufall.stufe || c.klassen[0].stufe;
     // Unterklassen gibt es erst ab Stufe 3 und nur zu einer fest gewählten Klasse.
     const unter = stufe >= 3 ? DB.unterklassen.filter(u => u.klasse === zufall.klasse).sort((a, b) => a.name.localeCompare(b.name, 'de')) : [];
@@ -294,6 +306,7 @@
       ${feld('Spezies', `<select id="zufall-spezies">${option('', 'Zufällig', zufall.spezies)}${optionen(DB.spezies, buch, s => option(s.id || s.name, s.name, zufall.spezies))}</select>`)}
       ${feld('Stufe', `<select id="zufall-stufe">${Array.from({ length: 20 }, (_, n) => option(n + 1, String(n + 1), stufe)).join('')}</select>`)}
       <button class="primaer" data-act="zufall">Zufällig erstellen</button></div>
+      ${buchWahl}
       <p class="klein">Legt einen neuen Charakter mit fertig getroffenen Entscheidungen und einem vorgefertigten Hintergrund an. Vorhandene Charaktere bleiben erhalten.</p>`);
   }
 
@@ -309,7 +322,7 @@
         return !fertig.has(pfad) && (get(c, pfad) ?? '') === '' && [...s.options].some(o => o.value && !o.disabled);
       });
       if (wahl) {
-        const pfad = wahl.dataset.bind, werte = [...wahl.options].filter(o => o.value && !o.disabled).map(o => o.value);
+        const pfad = wahl.dataset.bind, werte = werteAusBuechern([...wahl.options].filter(o => o.value && !o.disabled).map(o => o.value));
         // Attributsboni gehen möglichst auf die Hauptattribute der Klasse.
         const lieber = /\.a[12]$/.test(pfad) ? haupt.find(a => werte.includes(a) && R.berechne(c).att[a] < 19) : null;
         set(c, pfad, lieber || (/\.asi\./.test(pfad) && werte.includes('Attributswerterhöhung') && Math.random() < .5 ? 'Attributswerterhöhung' : eins(werte)));
@@ -325,7 +338,9 @@
         if (!pfad) continue;
         const alle = [...t.content.querySelectorAll('input[data-list]')].filter(x => x.dataset.list === pfad);
         const gew = get(c, pfad) || [];
-        const frei = alle.filter(x => !x.disabled && !gew.includes(x.value)).map(x => x.value);
+        let frei = werteAusBuechern(alle.filter(x => !x.disabled && !gew.includes(x.value)).map(x => x.value));
+        // Beherrscht werden nur Waffen, die man sich zum Start leisten kann (keine Feuerwaffen für 250+ GM).
+        if (/\.meisterschaft$/.test(pfad)) frei = frei.filter(n => R.preis(n) <= 7500);
         if (alle.filter(x => gew.includes(x.value)).length < max && frei.length) {
           set(c, pfad, [...gew, eins(frei)]); gefuellt = true; break;
         }
@@ -336,21 +351,21 @@
 
   function zufallsCharakter() {
     const stufe = zufall.stufe || c.klassen[0].stufe;
-    const d = R.klasse(zufall.klasse) || eins(DB.klassen);
+    const d = R.klasse(zufall.klasse) || eins(ausBuechern(DB.klassen));
     c = neu(); chars[c.id] = c;
-    const unter = DB.unterklassen.filter(u => u.klasse === d.id).map(u => u.name);
-    c.klassen = [{ id: d.id, stufe, unterklasse: stufe >= 3 && unter.length ? (unter.includes(zufall.unterklasse) ? zufall.unterklasse : eins(unter)) : '', wahlen: {} }];
+    const alleUnter = DB.unterklassen.filter(u => u.klasse === d.id), unter = alleUnter.map(u => u.name);
+    c.klassen = [{ id: d.id, stufe, unterklasse: stufe >= 3 && unter.length ? (unter.includes(zufall.unterklasse) ? zufall.unterklasse : eins(ausBuechern(alleUnter)).name) : '', wahlen: {} }];
 
-    const basis = eins(DB.hintergruende);
+    const basis = eins(ausBuechern(DB.hintergruende));
     c.hintergrund.id = basis.id;
     if (basis.werkzeugGruppe) {
       const weg = R.belegt(c, 'hintergrund.werkzeug');
       c.hintergrund.werkzeug = eins(C.WERKZEUGGRUPPEN[basis.werkzeugGruppe].filter(x => !weg.has(x)));
     }
     const talente = R.talentOptionen(basis);
-    if (talente.length) c.hintergrund.talentOption = eins(talente);
+    if (talente.length) c.hintergrund.talentOption = eins(werteAusBuechern(talente));
 
-    const art = DB.spezies.find(s => (s.id || s.name) === zufall.spezies) || eins(DB.spezies);
+    const art = DB.spezies.find(s => (s.id || s.name) === zufall.spezies) || eins(ausBuechern(DB.spezies));
     c.spezies.id = art.id || art.name;
     if (art.optionen) c.spezies.option = eins(art.optionen).name;
     c.spezies.groesse = art.groessen.length > 1 ? eins(art.groessen) : '';
@@ -361,8 +376,6 @@
     const [erstes, zweites] = [...R.hintergrund(c).attribute].sort((a, b) => wert(b) - wert(a));
     c.boost.werte = { [erstes]: 2, [zweites]: 1 };
 
-    const mitSachen = d.ausruestung.map((o, i) => o.items.length ? i : -1).filter(i => i >= 0);
-    c.ausruestung.klasse = mitSachen.length ? eins(mitSachen) : 0;
     c.name = window.NAMEN.wuerfle({ spezies: R.spezies(c)?.name });
     c.gesinnung = eins(C.GESINNUNGEN.filter(g => !/böse/i.test(g)));
     filter.zauber = '';
@@ -375,7 +388,34 @@
       });
       zufallsEntscheidungen(d.haupt);
     }
+    zufallsAusruestung(d);
     schritt = 'bogen';
+  }
+
+  // Startausrüstung passend zur Waffenbeherrschung: Enthält keine Option alle beherrschten Waffen, wird statt
+  // dessen das Gold genommen und Option A mit diesen Waffen nachgekauft.
+  function zufallsAusruestung(d) {
+    const waffen = R.uniq(c.klassen.flatMap(k => k.wahlen.meisterschaft || []));
+    const mitSachen = d.ausruestung.map((o, i) => o.items.length ? i : -1).filter(i => i >= 0);
+    const passend = mitSachen.filter(i => waffen.every(w => d.ausruestung[i].items.some(([n]) => n === w)));
+    const gold = d.ausruestung.findIndex(o => !o.items.length);
+    if (passend.length || gold < 0 || !mitSachen.length) { const l = passend.length ? passend : mitSachen; c.ausruestung.klasse = l.length ? eins(l) : 0; return; }
+    c.ausruestung.klasse = gold;
+    const g = n => DB.gegenstandMap.get(n);
+    const vorbild = d.ausruestung[mitSachen[0]].items.map(([n, m]) => [/^\$(instrument|werkzeug)$/.test(n) ? c.klassen[0].wahlen.werkzeuge?.[0] : n, m]).filter(([n]) => n);
+    const munition = R.uniq(waffen.map(w => {
+      const art = /Geschosse \([^)]*, (Pfeil|Bolzen|Kugel|Blasrohrpfeil)\)/.exec(g(w)?.waffe?.eigenschaften || '')?.[1];
+      return art === 'Pfeil' ? 'Pfeile' : art === 'Bolzen' ? 'Bolzen' : art === 'Blasrohrpfeil' ? 'Pfeile (Blasrohr)' : art ? (/Schleuder/.test(w) ? 'Munition (Schleuder)' : 'Munition (Feuerwaffe)') : null;
+    }).filter(Boolean));
+    const behaelter = [munition.includes('Pfeile') && 'Köcher', munition.includes('Bolzen') && 'Behälter, Armbrustbolzen'].filter(Boolean);
+    const rest = vorbild.filter(([n]) => !g(n)?.waffe && g(n)?.typ !== 'Munition' && n !== 'Köcher');
+    // Reihenfolge = Vorrang, falls das Gold nicht für alles reicht.
+    const liste = [...waffen.map(w => [w, vorbild.find(([n]) => n === w)?.[1] || 1]), ...munition.map(n => [n, 1]),
+      ...rest.filter(([n]) => g(n)?.ruestung), ...behaelter.map(n => [n, 1]), ...rest.filter(([n]) => !g(n)?.ruestung)];
+    for (const [name, menge] of liste) {
+      c.kauf.push({ name, menge, ...(name === 'Heiliges Symbol' && { km: 500 }) });
+      if (R.berechne(c).inv.muenzen < 0) c.kauf.pop();
+    }
   }
 
   // ---------- Schritt: Klasse ----------
@@ -1214,6 +1254,7 @@
     if (el.id === 'zufall-unterklasse') { zufall.unterklasse = el.value; return; }
     if (el.id === 'zufall-spezies') { zufall.spezies = el.value; return; }
     if (el.id === 'zufall-stufe') { zufall.stufe = +el.value; render(); return; }
+    if (d.zufallbuch) { if (el.checked) ohneBuecher.delete(d.zufallbuch); else ohneBuecher.add(d.zufallbuch); sichern('dnd.zufallohne', [...ohneBuecher]); return; }
     if (d.aufstiegsdruck) {
       if (d.aufstiegsdruck === 'an') c.letzterAufstieg.an = el.checked; else c.letzterAufstieg.aus[d.aufstiegsdruck] = !el.checked;
       aendern(); return;
