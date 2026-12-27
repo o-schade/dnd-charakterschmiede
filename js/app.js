@@ -209,6 +209,7 @@
       if (uk?.wahl && !w[uk.wahl.key]) o.wahlen.push(`${uk.name}: ${uk.wahl.titel}`);
       if (uk?.auswahl) fehlt('wahlen', anz(w[uk.auswahl.key]), R.wahlAnzahl(k, uk.auswahl), `${uk.name}: ${uk.auswahl.titel}`);
       R.stilPlaetze(k).forEach(p2 => { if (!w.kampfstil?.[p2]) o.wahlen.push(`${n}: Kampfstil`); });
+      if (R.stilPlaetze(k).some(p2 => w.kampfstil?.[p2] === 'zauberkrieger')) fehlt('wahlen', anz(w.kriegerTricks), 2, `${n}: Zaubertricks durch den Kampfstil`);
       R.ASI_STUFEN(k).forEach(s => { if (!w.asi?.[s]) o.wahlen.push(`${n} Stufe ${s}: Talent`); });
       if (k.id === 'kleriker' && !w.ordnung) o.wahlen.push('Göttliche Ordnung');
       if (k.id === 'druide' && !w.ordnung) o.wahlen.push('Urtümliche Ordnung');
@@ -508,14 +509,14 @@
     const quellen = R.fertigkeitsquellen(c);
     let out = '';
     c.klassen.forEach((k, i) => {
-      const t = klassenBloecke(k, i, b, quellen).map(x => x.html).join('');
+      const t = klassenBloecke(k, i, b, quellen, true).map(x => x.html).join('');
       if (t) out += karte(`${esc(R.klasse(k.id).name)} (Stufe ${k.stufe})`, t);
     });
     out += b.talente.map(t => talentKarte(t, quellen)).join('');
     return out || karte('', '<p>Hier gibt es für diesen Charakter nichts zu wählen.</p>');
   }
 
-  function klassenBloecke(k, i, b, quellen) {
+  function klassenBloecke(k, i, b, quellen, mitTricks) {
     const ohne = q => quellen.filter(x => x.quelle !== q).map(x => x.s);
       const d = R.klasse(k.id), p = i === 0 ? d : d.multi, base = `klassen.${i}.wahlen`, wk = k.wahlen;
       const bloecke = [];
@@ -540,7 +541,9 @@
         if (k.id === 'paladin') stile.push(['zauberkrieger', 'Gesegneter Krieger (2 Klerikerzaubertricks)']);
         if (k.id === 'waldlaeufer') stile.push(['zauberkrieger', 'Druidischer Krieger (2 Druidenzaubertricks)']);
         const s = wk.kampfstil?.[pl];
-        block('stil' + pl, 1, feld('Kampfstil', select(`${base}.kampfstil.${pl}`, stile)) + (s && s !== 'zauberkrieger' ? md(DB.talentMap.get(s)?.text || '') : ''));
+        block('stil' + pl, 1, feld('Kampfstil', select(`${base}.kampfstil.${pl}`, stile)) + (s && s !== 'zauberkrieger' ? md(DB.talentMap.get(s)?.text || '') : '')
+          // Die beiden Zaubertricks gleich beim Kampfstil wählen (im Reiter „Zauber“ stehen sie auch).
+          + (mitTricks && s === 'zauberkrieger' ? kriegerTrickWahl(k, base) : ''));
       });
       if (d.meisterschaft) {
         const ueb = R.ruestungsuebungen(c).waffen;
@@ -618,6 +621,8 @@
   }
 
   // ---------- Schritt: Zauber ----------
+  const kriegerTrickWahl = (k, base) => `<h4>Kampfstil: 2 ${k.id === 'paladin' ? 'Klerikerzaubertricks' : 'Druidenzaubertricks'}</h4>${zauberWahl(base + '.kriegerTricks', R.zauberliste([k.id === 'paladin' ? 'kleriker' : 'druide'], 0, 0), 2)}`;
+
   function klassenZauber(k, i) {
       const d = R.klasse(k.id), z = R.zauberInfo(c, k), base = `klassen.${i}.wahlen`, wk = k.wahlen;
       let t = '';
@@ -634,7 +639,7 @@
       if (ueber.length) t += `<h4>Über Merkmal wirkbar (nicht vorbereitet)</h4>${ueber.map(zauberDetail).join('')}`;
       const immer = R.immerVorbereitet(k);
       if (immer.length) t += `<h4>Stets vorbereitet (zählen nicht mit)</h4>${immer.map(zauberDetail).join('')}`;
-      if (R.stilPlaetze(k).some(p => wk.kampfstil?.[p] === 'zauberkrieger')) t += `<h4>Kampfstil-Zaubertricks</h4>${zauberWahl(base + '.kriegerTricks', R.zauberliste([k.id === 'paladin' ? 'kleriker' : 'druide'], 0, 0), 2)}`;
+      if (R.stilPlaetze(k).some(p => wk.kampfstil?.[p] === 'zauberkrieger')) t += kriegerTrickWahl(k, base);
       if (k.id === 'barde' && k.stufe >= 6 && k.unterklasse === 'Schule des Wissens') t += `<h4>Magische Entdeckungen</h4>${zauberWahl(base + '.entdeckungen', R.zauberliste(['kleriker', 'druide', 'magier'], 0, z.maxGrad), 2)}`;
       if (k.id === 'hexenmeister' && wk.anrufungen?.includes('Pakt des Buches')) {
         t += `<h4>Buch der Schatten: 3 Zaubertricks</h4>${zauberWahl(base + '.buchTricks', R.zauberliste(R.alleListen(), 0, 0), 3)}
