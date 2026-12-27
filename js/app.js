@@ -1015,7 +1015,7 @@
   // ---------- Rahmen ----------
   const SCHRITTE = [['klasse', 'Klasse', sKlasse], ['hintergrund', 'Hintergrund', sHintergrund], ['spezies', 'Spezies', sSpezies], ['attribute', 'Attribute', sAttribute],
     ['wahlen', 'Entscheidungen', sWahlen], ['zauber', 'Zauber', sZauber], ['ausruestung', 'Ausrüstung', sAusruestung], ['details', 'Details', sDetails],
-    ['bogen', 'Charakterbogen', () => window.Bogen.html(c, offen())], ['aufstieg', 'Stufenaufstieg', sAufstieg], ['inhalte', 'Inhalte', sInhalte], ['nachschlagen', 'Nachschlagen', sNachschlagen],
+    ['bogen', 'Charakterbogen', () => window.Bogen.html(c, offen())], ['aufstieg', 'Stufenaufstieg', sAufstieg], ['nachschlagen', 'Nachschlagen', sNachschlagen],
     ['spielleiter', 'Spielleiter', sSpielleiter]];
 
   function render() {
