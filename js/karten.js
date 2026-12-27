@@ -4,11 +4,14 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const gradName = g => g ? `${g}. Grad` : 'Zaubertrick';
 
-  // Auswahl; bleibt gespeichert. grade[g] überschreibt die Vorgabe (alle Grade, die der Charakter wirken kann).
-  const wahl = { an: false, umfang: 'meine', grade: {} };
+  // Auswahl; bleibt gespeichert. Die Grade merkt sich jeder Charakter für sich (grade[g] überschreibt die Vorgabe),
+  // sonst blendet ein bei einem anderen abgewählter Grad hier Karten aus.
+  const wahl = { an: false, umfang: 'meine', gradJe: {} };
   try { Object.assign(wahl, JSON.parse(localStorage.getItem('dnd.karten'))); } catch { /* Vorgaben behalten */ }
   const merken = () => localStorage.setItem('dnd.karten', JSON.stringify(wahl));
   let daten = { meine: [], klasse: [], maxGrad: 0 };
+  let wer = '';
+  const grade = () => wahl.gradJe[wer] || {};
 
   function sammeln(c, b) {
     const finde = n => DB.zauberMap.get(n);
@@ -18,10 +21,13 @@
     const meine = R.uniq(b.zauber.map(z => z.name)).map(finde).filter(Boolean);
     const maxGrad = Math.max(0, ...infos.map(x => Math.max(x.i.maxGrad, ...x.i.arkanum)));
     daten = { meine, klasse: [...klasse.values()], maxGrad };
+    wer = c.id;
   }
 
-  const liste = () => (wahl.umfang === 'klasse' && daten.klasse.length ? daten.klasse : daten.meine);
-  const gradAn = g => wahl.grade[g] ?? (wahl.umfang === 'meine' || g <= daten.maxGrad);
+  const alleDerKlasse = () => wahl.umfang === 'klasse' && daten.klasse.length > 0;
+  // Zur Klassenliste gehören auch die eigenen Zauber aus Spezies, Talenten und anderen Quellen.
+  const liste = () => (alleDerKlasse() ? R.uniq([...daten.klasse, ...daten.meine]) : daten.meine);
+  const gradAn = g => grade()[g] ?? (!alleDerKlasse() || g <= daten.maxGrad || daten.meine.some(z => z.stufe === g));
   // Nach einem Stufenaufstieg: nur Karten für diese Zauber (null = normale Auswahl).
   let nurNamen = null;
   const nur = namen => { nurNamen = namen; };
@@ -114,15 +120,15 @@
     };
     const zauber = nurNamen ? nurNamen.map(n => DB.zauberMap.get(n)).filter(Boolean) : gewaehlt();
     zauber.forEach(z => kartenFuer(z, ablegen));
-    if (anzahl) anzahl.textContent = `${zauber.length} Zauber, ${n} Karten auf ${Math.ceil(n / 4)} Blatt. Beim Drucken A4 und „Tatsächliche Größe“ (100 %) wählen.`;
+    if (anzahl) anzahl.textContent = !zauber.length ? 'Kein Grad angehakt, deshalb werden keine Karten gedruckt.' : `${zauber.length} Zauber, ${n} Karten auf ${Math.ceil(n / 4)} Blatt. Beim Drucken A4 und „Tatsächliche Größe“ (100 %) wählen.`;
   }
 
   document.addEventListener('change', e => {
     const el = e.target, feld = el.closest?.('.kartenwahl');
     if (!feld) return;
     if (el.id === 'karten-an') wahl.an = el.checked;
-    else if (el.id === 'karten-umfang') { wahl.umfang = el.value; wahl.grade = {}; feld.querySelector('.kartengrade').innerHTML = 'Grade: ' + gradWahl(); }
-    else if (el.dataset.kartengrad !== undefined) wahl.grade[el.dataset.kartengrad] = el.checked;
+    else if (el.id === 'karten-umfang') { wahl.umfang = el.value; delete wahl.gradJe[wer]; feld.querySelector('.kartengrade').innerHTML = 'Grade: ' + gradWahl(); }
+    else if (el.dataset.kartengrad !== undefined) wahl.gradJe[wer] = { ...grade(), [el.dataset.kartengrad]: el.checked };
     merken();
     baue(feld.closest('#inhalt') || document);
   });

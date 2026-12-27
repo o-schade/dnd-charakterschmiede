@@ -204,7 +204,7 @@
     'Großer-Alter-Schutzherr': { 10: ['Verwünschen'] },
     'Psi-Krieger': { 18: ['Telekinese'] },
     'Bannmagier': { 10: ['Gegenzauber', 'Magie bannen'] },
-    'Illusionist': { 3: ['Einfache Illusion'], 6: ['Feenwesen beschwören', 'Tier beschwören'] },
+    'Illusionist': { 3: ['Einfache Illusion'], 6: ['Feenwesen herbeirufen', 'Tier herbeirufen'] },
     'Krieger der Elemente': { 3: ['Elementalismus'] },
     'Krieger der Schatten': { 3: ['Einfache Illusion'] }
   };
@@ -214,7 +214,7 @@
     'Pfad des Wilden Herzens': { 3: ['Tiersinn', 'Mit Tieren sprechen'], 10: ['Einswerden mit der Natur'] },
     'Seher': { 10: ['Unsichtbares sehen'] },
     'Krieger der Schatten': { 3: ['Dunkelheit'] },
-    'Feenwanderer': { 11: ['Feenwesen beschwören'] },
+    'Feenwanderer': { 11: ['Feenwesen herbeirufen'] },
     'Phantom': { 9: ['Mit Toten sprechen', 'Vorahnung'] },
     'Schattenzauberei': { 6: ['Tier herbeirufen'] },
     'Alchemist': { 9: ['Schwache Genesung'], 15: ['Tashas Brodelnder Kessel'] },
