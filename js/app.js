@@ -389,6 +389,7 @@
       zufallsEntscheidungen(d.haupt);
     }
     zufallsAusruestung(d);
+    Object.assign(c, window.Beschreibung.wuerfle(c));
     schritt = 'bogen';
   }
 
