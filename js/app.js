@@ -62,7 +62,8 @@
     const d = neu(), out = Object.assign(d, c);
     for (const k of ['hintergrund', 'spezies', 'boost', 'werte', 'tp', 'ausruestung', 'stufenGeld']) out[k] = Object.assign(neu()[k], c[k]);
     // Unterklassen, die in neueren Buchpaketen anders heißen.
-    out.klassen?.forEach(k => { if (k.unterklasse === 'Abweichende Zauberei') k.unterklasse = 'Aberrante Zauberei'; });
+    out.klassen?.forEach(k => { if (k.unterklasse === 'Abweichende Zauberei') k.unterklasse = 'Aberrante Zauberei';
+      if (k.wahlen?.feenglanz) k.wahlen.feenglanz = k.wahlen.feenglanz.map(x => x === 'Darbietung' ? 'Auftreten' : x); });
     // Ältere Speicherstände: „+2/+1“ als zwei Felder bzw. „+1/+1/+1“ als Modus.
     if (out.boost.modus) {
       const b = out.boost, att = R.hintergrund(out)?.attribute || [];
@@ -108,18 +109,21 @@
   const option = (v, label, sel, dis) => `<option value="${esc(v)}"${String(v) === String(sel ?? '') ? ' selected' : ''}${dis ? ' disabled' : ''}>${esc(label)}</option>`;
   const select = (path, werte, leer = '– wählen –', extra = '') => {
     const sel = get(c, path) ?? '';
+    const weg = R.belegt(c, path), frei = w => Array.isArray(w) ? [w[0], w[1], w[2] || weg.has(w[0]), w[3]] : [w, w, weg.has(w)];
+    werte = werte.map(frei);
     return `<select data-bind="${path}" id="f-${path}" ${extra}>${leer === null ? '' : option('', leer, sel)}${optionen(werte, w => (Array.isArray(w) && w[3]) || 'Spielerhandbuch', w => Array.isArray(w) ? option(w[0], w[1], sel, w[2]) : option(w, w, sel))}</select>`;
   };
   const feld = (label, inhalt, klasse = '') => `<label class="feld ${klasse}"><span>${label}</span>${inhalt}</label>`;
   const eingabe = (path, typ = 'text', extra = '') => `<input type="${typ}" data-bind="${path}" id="f-${path}" value="${esc(get(c, path) ?? '')}" ${extra}>`;
   const INFO = '<button type="button" class="info" aria-label="Erklärung">ⓘ</button>';
   // Mehrfachauswahl mit Obergrenze. „belegt“ sind aus anderen Quellen bereits vorhandene Einträge.
-  const auswahl = (path, werte, max, belegt = [], info = {}) => {
+  const auswahl = (path, werte, max, schon = [], info = {}) => {
+    const belegt = new Set([...schon, ...R.belegt(c, path)]);
     const gew = get(c, path) || [];
     const n = gew.filter(x => werte.includes(x)).length;
     return `<div class="zaehler ${n === max ? 'ok' : 'offen'}">${n} / ${max} gewählt</div><div class="chips">${werte.map((w, i) => {
-      const an = gew.includes(w), weg = !an && (n >= max || belegt.includes(w));
-      return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(info[w] || (belegt.includes(w) ? 'bereits vorhanden' : ''))}"><input type="checkbox" id="c-${path}-${i}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${esc(w)}${info[w] ? INFO : ''}</label>`;
+      const an = gew.includes(w), weg = !an && (n >= max || belegt.has(w));
+      return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(info[w] || (belegt.has(w) ? 'bereits vorhanden' : ''))}"><input type="checkbox" id="c-${path}-${i}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${esc(w)}${info[w] ? INFO : ''}</label>`;
     }).join('')}</div>`;
   };
   const karte = (titel, inhalt, klasse = '') => `<section class="karte ${klasse}">${titel ? `<h3>${titel}</h3>` : ''}${inhalt}</section>`;
@@ -155,10 +159,11 @@
     const n = gew.filter(x => namen.includes(x)).length;
     const grade = [...new Set(liste.map(z => z.stufe))].sort((a, b) => a - b);
     const t = tausch(path, gew);
-    const m = path.match(/^klassen\.(\d+)\.wahlen\.(tricks|zauber)$/);
-    const stets = new Set(m ? R.immerVorbereitet(c.klassen[+m[1]]) : []);
-    const doppelt = gew.filter(x => stets.has(x));
-    const stetsInfo = doppelt.length ? `<p class="hinweis">${doppelt.map(esc).join(', ')}: hast du durch ein Merkmal schon stets vorbereitet. Wähle ${doppelt.length > 1 ? 'sie' : 'ihn'} ab, um einen anderen Zauber zu nehmen.</p>` : '';
+    // Das Zauberbuch darf enthalten, was man auch vorbereitet; dort zählen nur fest verliehene Zauber.
+    const buch = /\.buch$/.test(path);
+    const schon = buch ? new Set(R.gaben(c).filter(g => g.art === 'zauber' && !g.pfad).map(g => g.name)) : R.belegt(c, path);
+    const doppelt = gew.filter(x => schon.has(x));
+    const stetsInfo = doppelt.length ? `<p class="hinweis">${doppelt.map(esc).join(', ')}: hast du schon aus einer anderen Quelle. Wähle ${doppelt.length > 1 ? 'sie' : 'ihn'} ab, um einen anderen Zauber zu nehmen.</p>` : '';
     const tauschInfo = !t ? '' : t.art === 'buch' ? '<p class="klein tausch">🔒 Bisherige Einträge im Zauberbuch bleiben.</p>'
       : t.weg >= t.grenze ? `<p class="hinweis tausch">🔒 Du hast <strong>${t.raus.map(esc).join(', ')}</strong> abgewählt. Mehr als ${t.grenze} alten ${t.art === 'tricks' ? 'Zaubertrick' : 'Zauber'} darfst du nicht tauschen, darum sind die übrigen gesperrt. Mit „Zurücksetzen“ fängst du neu an.</p>`
       : `<p class="klein tausch">Du darfst ${t.grenze} alten ${t.art === 'tricks' ? 'Zaubertrick' : 'Zauber'} tauschen: erst den alten abwählen, dann den neuen wählen.</p>`;
@@ -166,8 +171,8 @@
       const inGrad = sicht.filter(x => DB.zauberMap.get(x).stufe === g);
       if (!inGrad.length) return '';
       return `<h5>${g ? g + '. Grad' : 'Zaubertricks'}</h5><div class="chips">${inGrad.map(w => {
-        const an = gew.includes(w), weg = an ? !!t?.fest(w) && !stets.has(w) : n >= max || stets.has(w);
-        return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(weg && an ? 'Schon ausgetauscht: Dieser Zauber bleibt' : !an && stets.has(w) ? 'Schon stets vorbereitet' : info[w])}"><input type="checkbox" id="z-${path}-${namen.indexOf(w)}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${an && weg ? '🔒 ' : ''}${esc(w)}${INFO}</label>`;
+        const an = gew.includes(w), weg = an ? !!t?.fest(w) && !schon.has(w) : n >= max || schon.has(w);
+        return `<label class="chip${an ? ' an' : ''}${weg ? ' aus' : ''}" title="${esc(weg && an ? 'Schon ausgetauscht: Dieser Zauber bleibt' : !an && schon.has(w) ? 'bereits vorhanden' : info[w])}"><input type="checkbox" id="z-${path}-${namen.indexOf(w)}" data-list="${path}" value="${esc(w)}"${an ? ' checked' : ''}${weg ? ' disabled' : ''}>${an && weg ? '🔒 ' : ''}${esc(w)}${INFO}</label>`;
       }).join('')}</div>`;
     }).join('') + gew.filter(x => namen.includes(x)).map(zauberDetail).join('');
   };
@@ -260,6 +265,11 @@
     }
     R.doppelteTalente(c).forEach(n => o[sp?.talentWahl && c.spezies.talent === n ? 'spezies' : 'wahlen'].push(`Talent „${n}“ ist doppelt gewählt`));
     fehlt('spezies', anz(c.sprachen), 2, 'Sprachen');
+    R.doppelte(c).forEach(d => {
+      const p = d.pfade[d.pfade.length - 1];
+      const wo = d.art === 'zauber' ? 'zauber' : /^spezies|^sprachen/.test(p) ? 'spezies' : /^hintergrund/.test(p) ? 'hintergrund' : 'wahlen';
+      o[wo].push(`„${d.name}“ ist doppelt (${d.quellen.join(' und ')})`);
+    });
     fehlt('attribute', C.ATTR.filter(a => c.werte.zuweisung[a.id]).length, 6, 'Werte zuweisen');
     if (c.werte.methode === 'punkt' && punkte() > 27) o.attribute.push('Mehr als 27 Punkte verbraucht');
     if (hg) fehlt('attribute', C.ATTR.reduce((s, a) => s + (R.boostErlaubt(c, a.id) ? c.boost.werte[a.id] || 0 : 0), 0), 3, 'Hintergrundbonus verteilen');
@@ -332,7 +342,10 @@
 
     const basis = eins(DB.hintergruende);
     c.hintergrund.id = basis.id;
-    if (basis.werkzeugGruppe) c.hintergrund.werkzeug = eins(C.WERKZEUGGRUPPEN[basis.werkzeugGruppe]);
+    if (basis.werkzeugGruppe) {
+      const weg = R.belegt(c, 'hintergrund.werkzeug');
+      c.hintergrund.werkzeug = eins(C.WERKZEUGGRUPPEN[basis.werkzeugGruppe].filter(x => !weg.has(x)));
+    }
     const talente = R.talentOptionen(basis);
     if (talente.length) c.hintergrund.talentOption = eins(talente);
 
@@ -353,6 +366,14 @@
     c.gesinnung = eins(C.GESINNUNGEN.filter(g => !/böse/i.test(g)));
     filter.zauber = '';
     zufallsEntscheidungen(d.haupt);
+    // Spätere feste Gaben (z. B. durch ein Talent) können eine frühere Wahl verdoppeln: diese neu treffen.
+    for (let i = 0; i < 3 && R.doppelte(c).length; i++) {
+      R.doppelte(c).forEach(x => {
+        const pfad = x.pfade[0], ist = get(c, pfad);
+        if (Array.isArray(ist)) set(c, pfad, ist.filter(n => n !== x.name)); else if (ist) set(c, pfad, '');
+      });
+      zufallsEntscheidungen(d.haupt);
+    }
     schritt = 'bogen';
   }
 

@@ -41,6 +41,7 @@
     DB.zauberMap = byName(DB.zauber);
     DB.alias.forEach((neu, alt) => DB.zauberMap.set(alt, DB.zauberMap.get(neu)));
     DB.talentMap = byName(DB.talente);
+    vereinheitlichen();
   }
 
   const kanon = name => DB.alias.get(name) || name;
@@ -54,6 +55,8 @@
 
   // Überall, wo ein Herkunftstalent möglich ist, sind auch Dunkle Gaben wählbar (mit SL absprechen).
   // Drachenmale gibt es auf Stufe 1 nur durch passende Hintergründe, daher fehlen sie hier.
+  // Schreibweisen aus den Büchern, die auf dem Bogen anders heißen.
+  const vereinheitlichen = () => DB.unterklassen.forEach(u => { if (u.auswahl?.skills) u.auswahl.optionen.forEach(o => { if (o.name === 'Darbietung') o.name = 'Auftreten'; }); });
   const herkunftstalente = () => DB.talente.filter(t => t.kat === 'ORIGIN' || t.kat === 'DARK');
   const talentOptionen = h => (h.talentOptionen || []).flatMap(n => n === '@DARK' ? DB.talente.filter(t => t.kat === 'DARK').map(t => t.name) : n);
   const wiederholbar = name => /Kann wiederholt werden/i.test(DB.talentMap.get(name)?.text || '');
@@ -186,6 +189,102 @@
     return q;
   }
   const geuebteFertigkeiten = c => uniq(fertigkeitsquellen(c).map(x => x.s));
+
+  // ---------- Doppelungen ----------
+  // Alles, was der Charakter bekommt: { art, name, pfad (Wahlfeld, sonst null), quelle }.
+  function gaben(c) {
+    const out = [];
+    const add = (art, namen, pfad, quelle) => [].concat(namen || []).forEach(n => n && out.push({ art, name: art === 'zauber' ? kanon(n) : n, pfad, quelle }));
+    const fertigOderWerkzeug = (namen, pfad, quelle) => [].concat(namen || []).forEach(n => n && add(n in C.FERTIGKEITEN ? 'skill' : 'werkzeug', n, pfad, quelle));
+    const hg = hintergrund(c), sp = spezies(c);
+    if (hg) {
+      const eigen = hg.id === 'eigen', wahl = DB.hintergruende.find(x => x.id === c.hintergrund.id)?.werkzeugGruppe;
+      add('skill', hg.skills, eigen ? 'hintergrund.skills' : null, 'Hintergrund');
+      add('werkzeug', hg.werkzeug, eigen || wahl ? 'hintergrund.werkzeug' : null, 'Hintergrund');
+    }
+    add('sprache', 'Gemeinsprache', null, 'Grundsprache');
+    add('sprache', c.sprachen, 'sprachen', 'Sprachen');
+    if (sp) {
+      if (sp.skillWahl) {
+        fertigOderWerkzeug(c.spezies.skill, 'spezies.skill', sp.name);
+        if (sp.skillN > 1) fertigOderWerkzeug(c.spezies.skill2, 'spezies.skill2', sp.name);
+      }
+      if (sp.werkzeugWahl) add('werkzeug', c.spezies.werkzeug, 'spezies.werkzeug', sp.name);
+      if (sp.trickWahl) add('zauber', c.spezies.trick || sp.trickStandard, 'spezies.trick', sp.name);
+      const opt = sp.optionen?.find(o => o.name === c.spezies.option), st = gesamtstufe(c);
+      [sp.zauber, opt?.zauber].forEach(tab => Object.entries(tab || {}).forEach(([s, l]) => { if (st >= Number(s)) add('zauber', l, null, sp.name); }));
+    }
+    c.klassen.forEach((k, i) => {
+      const def = klasse(k.id), p = i === 0 ? def : def.multi, w = k.wahlen, base = `klassen.${i}.wahlen.`, n = def.name;
+      const uk = unterklasseVon(k);
+      const feld = (art, key, quelle = n) => add(art, w[key], base + key, quelle);
+      feld('skill', 'skills');
+      if (k.id === 'barde' && k.stufe >= 3 && k.unterklasse === 'Schule des Wissens') feld('skill', 'wissen');
+      if (k.id === 'barbar' && k.stufe >= 3) feld('skill', 'urwissen');
+      if (uk?.auswahl?.skills) feld('skill', uk.auswahl.key, uk.name);
+      add('werkzeug', p.werkzeug, null, n);
+      add('werkzeug', uk?.werkzeug, null, uk?.name);
+      if (p.werkzeugWahl) feld('werkzeug', 'werkzeuge');
+      if (k.id === 'druide') add('sprache', 'Druidisch', null, n);
+      if (k.id === 'schurke') { add('sprache', 'Diebessprache', null, n); feld('sprache', 'sprache'); }
+      if (k.id === 'waldlaeufer' && k.stufe >= 2) feld('sprache', 'sprachen');
+      if (expertisePlaetze(k)) feld('expertise', 'expertise');
+      if (def.meisterschaft) feld('meisterschaft', 'meisterschaft');
+      ['tricks', 'zauber', 'kriegerTricks', 'entdeckungen', 'buchTricks', 'buchRituale'].forEach(key => {
+        if (key === 'kriegerTricks' && !stilPlaetze(k).some(pl => w.kampfstil?.[pl] === 'zauberkrieger')) return;
+        if (key === 'entdeckungen' && !(k.id === 'barde' && k.stufe >= 6 && k.unterklasse === 'Schule des Wissens')) return;
+        if (/^buch/.test(key) && !w.anrufungen?.includes('Pakt des Buches')) return;
+        if (zauberDef(k) || /Tricks$|entdeckungen|buch/.test(key)) feld('zauber', key);
+      });
+      add('zauber', Object.values(w.arkanum || {}), base + 'arkanum', n);
+      add('zauber', immerVorbereitet(k), null, n);
+    });
+    talentDetails(c).forEach(({ t, def, w }) => {
+      const base = `talentWahl.${t.key}.`, stufe = gesamtstufe(c);
+      add('skill', def.skillsFest, null, t.name);
+      add('werkzeug', def.werkzeugFest, null, t.name);
+      if (t.name === 'Begabt') fertigOderWerkzeug(w.uebungen, base + 'uebungen', t.name);
+      else if (def.skillWahl) fertigOderWerkzeug((w.uebungen || []).slice(0, def.skillWahl.n), base + 'uebungen', t.name);
+      if (def.werkzeugWahl) add('werkzeug', w.werkzeuge, base + 'werkzeuge', t.name);
+      if (def.sprachWahl) add('sprache', w.sprache, base + 'sprache', t.name);
+      if (def.expertiseWahl) add('expertise', w.expertise, base + 'expertise', t.name);
+      if (t.name === 'Eingeweihter der Magie') { add('zauber', w.tricks, base + 'tricks', t.name); add('zauber', w.zauber, base + 'zauber', t.name); }
+      add('zauber', def.zauber, null, t.name);
+      if (stufe >= 3) add('zauber', def.zauberAb?.['3'], null, t.name);
+      if (def.zauberAuswahl) add('zauber', w.auswahl, base + 'auswahl', t.name);
+      if (def.zauberWahl) { add('zauber', w.trick, base + 'trick', t.name); add('zauber', w.zauber, base + 'zauber', t.name); }
+      if (def.zauberFrei) add('zauber', w.zauber, base + 'zauber', t.name);
+    });
+    return out;
+  }
+
+  // Welche Arten von Gaben ein Wahlfeld vergibt.
+  function artenVon(c, pfad) {
+    const uk = pfad.match(/^klassen\.(\d+)\.wahlen\.(\w+)$/);
+    if (uk && unterklasseVon(c.klassen[+uk[1]] || {})?.auswahl?.key === uk[2]) return unterklasseVon(c.klassen[+uk[1]]).auswahl.skills ? ['skill'] : [];
+    if (/^spezies\.skill2?$|^talentWahl\..+\.uebungen$/.test(pfad)) return ['skill', 'werkzeug'];
+    if (/\.(skills|wissen|urwissen)$/.test(pfad)) return ['skill'];
+    if (/\.werkzeuge$|^(spezies|hintergrund)\.werkzeug$/.test(pfad)) return ['werkzeug'];
+    if (/^sprachen$|\.sprachen$|\.sprache$/.test(pfad)) return ['sprache'];
+    if (/\.expertise$/.test(pfad)) return ['expertise'];
+    if (/\.meisterschaft$/.test(pfad)) return ['meisterschaft'];
+    if (/\.(tricks|zauber|kriegerTricks|entdeckungen|buchTricks|buchRituale|trick|auswahl)$|\.arkanum\./.test(pfad)) return ['zauber'];
+    return [];
+  }
+
+  // Was in diesem Wahlfeld nicht mehr zur Wahl steht, weil es der Charakter schon anderswoher hat.
+  function belegt(c, pfad) {
+    const arten = artenVon(c, pfad), eigen = pfad.replace(/\.arkanum\..*/, '.arkanum');
+    return new Set(gaben(c).filter(g => arten.includes(g.art) && g.pfad !== eigen).map(g => g.name));
+  }
+
+  // Doppelt vorhandene Einträge, bei denen mindestens eine Seite wählbar ist (z. B. nach einem Hintergrundwechsel).
+  function doppelte(c) {
+    const m = new Map();
+    for (const g of gaben(c)) { const k = g.art + '|' + g.name; if (!m.has(k)) m.set(k, []); m.get(k).push(g); }
+    return [...m.values()].filter(l => new Set(l.map(g => g.pfad || g.quelle)).size > 1 && l.some(g => g.pfad))
+      .map(l => ({ art: l[0].art, name: l[0].name, pfade: l.map(g => g.pfad).filter(Boolean), quellen: uniq(l.map(g => g.quelle)) }));
+  }
 
   function expertisePlaetze(k) {
     const s = k.stufe;
@@ -697,7 +796,7 @@
   }
 
   window.R = { trickSchaden, wuerfelHinweis, ruestungsHinweis, paketInhalt, BUENDEL, bezeichnung,
-    DB, buildDB, wiederholbar, vergebeneTalente, doppelteTalente, herkunftstalente, talentOptionen, kanon, klasse, spezies, hintergrund, gesamtstufe, uebungsbonus, mod, vz, uniq, ASI_STUFEN, stilPlaetze, talentListe,
+    DB, buildDB, gaben, belegt, doppelte, wiederholbar, vergebeneTalente, doppelteTalente, herkunftstalente, talentOptionen, kanon, klasse, spezies, hintergrund, gesamtstufe, uebungsbonus, mod, vz, uniq, ASI_STUFEN, stilPlaetze, talentListe,
     attribute, boostErlaubt, fertigkeitsquellen, geuebteFertigkeiten, expertisePlaetze, werkzeuge, ruestungsuebungen, sprachen, inventar, geld, preis,
     startStufenGeld, trefferpunkte, zauberInfo, zauberliste, immerVorbereitet, merkmalZauber, plaetze, alleZauber, maxGrad, alleListen, merkmale, berechne,
     asiAttribute, asiZiel, unterklasseVon, wahlAnzahl, zauberDef
