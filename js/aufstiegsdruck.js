@@ -26,7 +26,8 @@
     const alt = document.createElement('template');
     alt.innerHTML = vorherHtml;
     const vorher = abschnitte(alt.content), geaendert = [...abschnitte(wurzel).values()].filter(a => vorher.get(a.key)?.inhalt !== a.inhalt);
-    const gewaehlt = key => !l.aus?.[key];
+    // Zauberkarten nur auf ausdrücklichen Wunsch, Seiten sind vorausgewählt.
+    const gewaehlt = key => key === 'karten' ? l.aus?.karten === false : !l.aus?.[key];
     const haken = (key, text) => `<label><input type="checkbox" data-aufstiegsdruck="${key}" id="ad-${key}"${gewaehlt(key) ? ' checked' : ''}> ${text}</label>`;
     const karten = neueZauber.length > 0;
 

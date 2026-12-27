@@ -372,7 +372,8 @@ table.aufstieg { border-collapse: collapse; } table.aufstieg th { text-align: le
 .kartenwahl label, .kartenwahl .kartengrade { min-width: 0; max-width: 100%; flex-wrap: wrap; }
 .kartenwahl select { max-width: 100%; }
 
-/* Nach dem Stufenaufstieg: nur die geänderten Seiten. */
+/* Nach dem Stufenaufstieg: nur die geänderten Seiten. Dann gilt allein die Kartenwahl in diesem Kasten. */
+.werkzeug:has(#ad-an:checked) .kartenwahl { display: none; }
 fieldset.aufstiegsdruck { flex: 1 1 100%; min-width: 0; border: 1px solid var(--akzent); border-radius: 6px; background: var(--akzent-hell); }
 fieldset.aufstiegsdruck p { margin: .4rem 0; }
 @media screen { .bogen.gefiltert > .blatt.original.nichtdabei { opacity: .3; } }
