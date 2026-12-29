@@ -84,7 +84,7 @@
   if (!chars[aktiv]) { const c = Object.values(chars)[0] || neu(); chars[c.id] = c; aktiv = c.id; }
   let c = chars[aktiv] = normalisiere(chars[aktiv]);
   let schritt = 'klasse';
-  const filter = { shop: '', shopTyp: '', waffe: '', paket: '', zauber: '' };
+  const filter = { shop: '', shopTyp: '', waffe: '', ruestung: '', paket: '', zauber: '' };
 
   const speichern = () => { chars[c.id] = c; sichern('dnd.chars', chars); sichern('dnd.aktiv', c.id); };
 
@@ -754,19 +754,27 @@
 
   const waffenArt = g => (g.waffe ? (g.waffe.kriegs ? 'kriegs' : 'einfach') : '');
   const WAFFENARTEN = { einfach: 'Einfache Waffen', kriegs: 'Kriegswaffen' };
-  const kategorie = g => (g.typ === 'Waffe' && WAFFENARTEN[waffenArt(g)]) || g.typ;
+  const RUESTUNGSARTEN = { leicht: 'Leichte Rüstung', mittel: 'Mittelschwere Rüstung', schwer: 'Schwere Rüstung', schild: 'Schilde' };
+  // Zweite Filterreihe im Laden: je Art des Gegenstands die Unterarten.
+  const UNTERARTEN = {
+    Waffe: { feld: 'waffe', alle: 'Alle Waffen', namen: WAFFENARTEN, von: waffenArt },
+    'Rüstung': { feld: 'ruestung', alle: 'Alle Rüstungen', namen: RUESTUNGSARTEN, von: g => g.ruestung?.kat || '' }
+  };
+  const unterart = g => UNTERARTEN[g.typ]?.von(g) || '';
+  const rangUnter = g => Object.keys(UNTERARTEN[g.typ]?.namen || {}).indexOf(unterart(g));
+  const kategorie = g => UNTERARTEN[g.typ]?.namen[unterart(g)] || g.typ;
 
   function gegenstandsSuche(key, aktion) {
-    const nurWaffen = key === 'shop' && filter.shopTyp === 'Waffe' ? filter.waffe : '';
+    const unter = key === 'shop' ? UNTERARTEN[filter.shopTyp] : null, nur = unter ? filter[unter.feld] : '';
     const f = filter[key].toLowerCase();
     const typen = R.uniq(DB.gegenstaende.filter(g => g.preis != null && !g.magisch).map(g => g.typ)).sort((a, b) => rang(a) - rang(b));
     const liste = DB.gegenstaende.filter(g => (key === 'shop' && filter.shopTyp === 'magisch' ? g.magisch : !g.magisch && g.preis != null) &&
-      (key !== 'shop' || !filter.shopTyp || filter.shopTyp === 'magisch' || g.typ === filter.shopTyp) && (!nurWaffen || waffenArt(g) === nurWaffen) && (!f || g.name.toLowerCase().includes(f)));
+      (key !== 'shop' || !filter.shopTyp || filter.shopTyp === 'magisch' || g.typ === filter.shopTyp) && (!nur || unterart(g) === nur) && (!f || g.name.toLowerCase().includes(f)));
     return `<div class="zeile">${feld('Suchen', `<input type="search" data-filter="${key}" id="filter-${key}" value="${esc(filter[key])}">`)}
       </div>
       ${key === 'shop' ? `<div class="chips">${[['', 'Alle'], ...typen.map(t => [t, t]), ['magisch', 'Magisch (mit SL absprechen)']].map(([v, l]) => `<button class="chip${(filter.shopTyp || '') === v ? ' an' : ''}" data-act="shop-art" data-id="${esc(v)}">${esc(l)}</button>`).join('')}</div>` : ''}
-      ${key === 'shop' && filter.shopTyp === 'Waffe' ? `<div class="chips unterwahl">${[['', 'Alle Waffen'], ...Object.entries(WAFFENARTEN)].map(([v, l]) => `<button class="chip${filter.waffe === v ? ' an' : ''}" data-act="waffen-art" data-id="${v}">${l}</button>`).join('')}</div>` : ''}
-      <div class="liste">${liste.sort((a, b) => rang(a.typ) - rang(b.typ) || kategorie(a).localeCompare(kategorie(b), 'de')).map((g, i) => `${kategorie(g) !== (liste[i - 1] && kategorie(liste[i - 1])) ? `<h5>${esc(kategorie(g))}</h5>` : ''}<div class="eintrag"><button data-act="${aktion}" data-id="${esc(g.name)}">+</button><span>${g.text || g.info ? itemText(g) : esc(g.name)}<small>${R.BUENDEL[g.name] ? R.BUENDEL[g.name] + ' Stück · ' : ''}${esc(g.typ)}${g.waffe ? ` · ${g.waffe.schaden} ${g.waffe.art}` : ''}${g.ruestung ? ` · RK ${g.ruestung.rk}` : ''}</small></span><em>${g.preis != null ? R.geld(g.preis) : '—'}</em></div>`).join('') || '<p>Nichts gefunden.</p>'}</div>`;
+      ${unter ? `<div class="chips unterwahl">${[['', unter.alle], ...Object.entries(unter.namen)].map(([v, l]) => `<button class="chip${filter[unter.feld] === v ? ' an' : ''}" data-act="unterart" data-id="${v}">${l}</button>`).join('')}</div>` : ''}
+      <div class="liste">${liste.sort((a, b) => rang(a.typ) - rang(b.typ) || rangUnter(a) - rangUnter(b) || a.name.localeCompare(b.name, 'de')).map((g, i) => `${kategorie(g) !== (liste[i - 1] && kategorie(liste[i - 1])) ? `<h5>${esc(kategorie(g))}</h5>` : ''}<div class="eintrag"><button data-act="${aktion}" data-id="${esc(g.name)}">+</button><span>${g.text || g.info ? itemText(g) : esc(g.name)}<small>${R.BUENDEL[g.name] ? R.BUENDEL[g.name] + ' Stück · ' : ''}${esc(g.typ)}${g.waffe ? ` · ${g.waffe.schaden} ${g.waffe.art}` : ''}${g.ruestung ? ` · RK ${g.ruestung.rk}` : ''}</small></span><em>${g.preis != null ? R.geld(g.preis) : '—'}</em></div>`).join('') || '<p>Nichts gefunden.</p>'}</div>`;
   }
   const korb = (liste, pfad) => liste.map((p, i) => `<div class="eintrag"><span>${esc(p.name)}${R.BUENDEL[p.name] ? `<small>Anzahl × ${R.BUENDEL[p.name]} Stück = ${p.menge * R.BUENDEL[p.name]} Stück</small>` : ''}</span>
     <input type="number" min="1" value="${p.menge}" data-menge="${pfad}.${i}" id="m-${pfad}-${i}">
@@ -1256,7 +1264,7 @@
     weg: el => get(c, el.dataset.pfad).splice(+el.dataset.i, 1),
     w10: () => c.stufenGeld.w10 = w(10),
     'shop-art': el => { filter.shopTyp = el.dataset.id; },
-    'waffen-art': el => { filter.waffe = el.dataset.id; },
+    unterart: el => { filter[UNTERARTEN[filter.shopTyp].feld] = el.dataset.id; },
     'eigen-item': () => {
       const n = $('#eigenes-item').value.trim(), km = Math.round(Math.max(0, +$('#eigener-wert').value || 0) * 100);
       // Der Wert gehört zum Namen, damit er auch im Inventar und auf dem Bogen steht.
