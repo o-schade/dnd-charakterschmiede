@@ -95,13 +95,14 @@
         ...b.zielsicher.filter(x => (c.zielsicher || []).includes(x.waffe)), ...tricks, ...b.angriffe.filter(x => x.name === 'Waffenloser Schlag')];
       const angriffFelder = [0, 1, 2, 3, 4, 5].map(i => {
         const a = alleAngriffe[i] || {}, y = 317 + i * 31;
-        return e(`atk${i}n`, a.name ? a.name + (a.geuebt ? ' (geübt)' : '') : '', 362, y, 168, 20) + e(`atk${i}a`, a.angriff || '', 535, y, 70, 20, 'mitte') +
+        return (a.meisterschaft ? e(`atk${i}n`, a.name + ' (Meisterschaft)', 362, y, 168, 20, 'klein') : e(`atk${i}n`, a.name || '', 362, y, 168, 20)) + e(`atk${i}a`, a.angriff || '', 535, y, 70, 20, 'mitte') +
           e(`atk${i}s`, a.schaden || '', 611, y, 119, 20, 'klein') + // Lange Notizen bekommen zwei Zeilen, statt am Rand abgeschnitten zu werden.
           (wert(`atk${i}x`, a.notiz || '').length > 55 ? t(`atk${i}x`, a.notiz || '', 735, y - 5, 205, 29, 'klein') : e(`atk${i}x`, a.notiz || '', 735, y, 205, 20, 'klein'));
       }).join('');
 
-      // Waffenübung als eigener Punkt unter den Talenten.
-      if (b.uebungen.waffen.length) talente += `${talente ? '\n\n' : ''}Geübt im Umgang mit: ${b.uebungen.waffen.map(x => waffUeb[x]).join(', ')}`;
+      // Waffenmeisterschaften als eigener Punkt unter den Talenten.
+      const meister = R.uniq(c.klassen.flatMap(k => k.wahlen.meisterschaft || [])).map(n => `${n} (${DB.gegenstandMap.get(n)?.waffe?.beherrschung || '?'})`);
+      if (meister.length) talente += `${talente ? '\n\n' : ''}Waffenmeisterschaften: ${meister.join(', ')}`;
       const merkZeilen = [...(festwerte ? festwerte.split('\n') : []), ...merkmale.map(m => `• ${m.name} (${m.quelle})`), ...(wahlen ? wahlen.split('\n') : [])];
       const mitte = Math.ceil(merkZeilen.length / 2);
       const ueb = b.uebungen;
