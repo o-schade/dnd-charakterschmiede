@@ -4,6 +4,34 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const zahl = n => String(n).replace('.', ',');
 
+  // Speziesmerkmale im Wortlaut des Buchs; ohne Buchdatei die Kurzfassungen. Von den wählbaren Vorzügen
+  // erscheint nur der gewählte.
+  function speziesMerkmale(c, sp) {
+    if (!sp) return [];
+    const stamm = sp.name.replace(/er$/, '');
+    const buch = DB.nachschlagen.find(x => x.kapitel === 'Herkunft' && (x.titel.startsWith(`Merkmale der ${stamm}`) || x.titel === `${sp.name}-Merkmale`));
+    const gewaehlt = sp.optionen?.find(o => o.name === c.spezies.option);
+    if (!buch) return [...(sp.merkmale || []).map(m => ({ name: m.name, text: m.text })), ...(gewaehlt ? [{ name: sp.wahlName, text: `${gewaehlt.name}: ${gewaehlt.text}` }] : [])];
+    const teile = [];
+    let gefunden = false;
+    let zeilen = buch.text.split('\n');
+    // Bei den Drachenblütigen geht der Text hinter der Ahnentabelle weiter.
+    if (stamm === 'Drachenblütig') {
+      const rest = DB.nachschlagen.find(x => x.kapitel === 'Herkunft' && x.titel === 'Drakonische Ahnen')?.text.split('\n') || [];
+      zeilen = zeilen.concat(rest.slice(Math.max(0, rest.findIndex(z => z.includes(':')))));
+    }
+    for (const zeile of zeilen) {
+      if (/^(Kreaturentyp|Größe|Bewegungsrate):|diese besonderen Merkmale/.test(zeile) || !zeile.trim()) continue;
+      const wahl = sp.optionen?.find(o => zeile.startsWith(o.name));
+      if (wahl) { if (wahl === gewaehlt && teile.length) { teile[teile.length - 1].text += `\n\nDeine Wahl – ${zeile}`; gefunden = true; } continue; }
+      const m = /^([^:.|]{2,60}):\s+(.+)$/.exec(zeile);
+      if (m) teile.push({ name: m[1], text: m[2] });
+      else if (teile.length) teile[teile.length - 1].text += '\n\n' + zeile;
+    }
+    if (gewaehlt && !gefunden) teile.push({ name: `${sp.wahlName}: ${gewaehlt.name}`, text: gewaehlt.text });
+    return teile;
+  }
+
   function html(c, offen) {
     const b = R.berechne(c), sp = R.spezies(c), hg = R.hintergrund(c);
     const wert = (key, standard) => c.bogen[key] ?? standard;
@@ -237,6 +265,7 @@
       <h2>Anhang: Regeltexte <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
         ${merkmale.map(m => artikel(`<h5>${esc(m.name)} <small>${esc(m.quelle)}</small></h5>`, md(m.text))).join('')}
+        ${speziesMerkmale(c, sp).map(m => artikel(`<h5>${esc(m.name)} <small>${esc(sp.name)}</small></h5>`, md(m.text))).join('')}
         ${R.uniq(b.talente.map(x => x.name)).map(n => artikel(`<h5>${esc(n)} <small>Talent</small></h5>`, md(DB.talentMap.get(n)?.text || ''))).join('')}
         ${arten.map(a => artikel(`<h5>${esc(a)} <small>Waffenmeisterschaft</small></h5>`, window.Erklaerung.meisterschaft(a).html)).join('')}
       </div>
