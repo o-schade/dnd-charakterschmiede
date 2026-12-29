@@ -554,12 +554,17 @@
     wis: ['Wahrnehmungsvermögen und Geisteskraft', 'Dinge in der Umgebung oder am Verhalten von Kreaturen zu bemerken'],
     cha: ['Selbstvertrauen, Selbstsicherheit, Charme', 'Kreaturen zu beeinflussen, zu unterhalten oder zu täuschen']
   };
+  const ATTR_RETTUNG = { str: 'direkter Gewalt physisch zu widerstehen', dex: 'einer Gefahr auszuweichen', con: 'eine giftige Gefahr zu überstehen',
+    int: 'eine Illusion als solche zu erkennen', wis: 'einem mentalen Angriff zu widerstehen', cha: 'die eigene Identität zu behaupten' };
+  // Zweitattribut: der höchste Wert neben den Hauptattributen in der empfohlenen Standardverteilung der Klasse.
+  const zweitAttr = k => C.ATTR.map((a, i) => ({ id: a.id, wert: k.standard[i] })).filter(a => !k.haupt.includes(a.id)).sort((a, b) => b.wert - a.wert)[0].id;
   function attributErklaerung() {
+    const klassen = (test, stern) => DB.klassen.filter(test).map(k => k.name + (stern && k.hauptOder ? '*' : '')).sort((a, b) => a.localeCompare(b, 'de')).join(', ') || '–';
     return karte('Was die Attribute beeinflussen', `<div class="attrinfo">${C.ATTR.map(a => {
       const f = Object.keys(C.FERTIGKEITEN).filter(n => C.FERTIGKEITEN[n] === a.id);
-      return `<div><strong>${a.name}</strong><br>${ATTR_INFO[a.id][0]}.<br>Würfeln, um ${ATTR_INFO[a.id][1]}.<br><span class="klein">Fertigkeiten: ${f.join(', ') || 'keine'}</span></div>`;
+      return `<div><strong>${a.name}</strong><br>${ATTR_INFO[a.id][0]}.<br><em>Attributswurf:</em> um ${ATTR_INFO[a.id][1]}.<br><em>Rettungswurf:</em> um ${ATTR_RETTUNG[a.id]}.<br><span class="klein">Fertigkeiten: ${f.join(', ') || 'keine'}</span><br><em>Hauptattribut:</em> ${klassen(k => k.haupt.includes(a.id), true)}<br><em>Zweitattribut:</em> ${klassen(k => zweitAttr(k) === a.id)}</div>`;
     }).join('')}</div>
-      <p class="klein">Quelle: Systemreferenzdokument 5.2.1.</p>`);
+      <p class="klein">* Kämpfer wählen Stärke oder Geschicklichkeit. Als Zweitattribut zählt der nächsthöchste Wert in der empfohlenen Verteilung der Klasse. Würfelbeispiele: Systemreferenzdokument 5.2.1.</p>`);
   }
 
   // ---------- Schritt: Entscheidungen ----------
