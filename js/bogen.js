@@ -260,6 +260,16 @@
       <div class="spaltentext">${meta.map(m => artikel(`<h5>${esc(m.name)} <small>${m.gewaehlt ? '✓ gewählt' : ''}${stelle('x|' + m.name)}</small></h5>`,
         m.text.split('\n').map(z => `<p>${esc(z).replace(/^(Kosten:)/, '<em>$1</em>')}</p>`).join(''))).join('')}</div></div>` : '';
 
+    const regelInhalt = [
+          merkmale.map(m => artikel(`<h5>${esc(m.name)} <small>${esc(m.quelle)}${stelle(`m|${m.quelle.replace(/ \d+$/, '')}|${m.name}`)}</small></h5>`, md(m.text))).join(''),
+          speziesMerkmale(c, sp).map(m => artikel(`<h5>${esc(m.name)} <small>${esc(sp.name)}${stelle('a|' + sp.name)}</small></h5>`, md(m.text))).join(''),
+          R.uniq(b.talente.map(x => x.name)).map(n => artikel(`<h5>${esc(n)} <small>Talent${stelle('t|' + n)}</small></h5>`, md(DB.talentMap.get(n)?.text || ''))).join(''),
+          arten.map(a => artikel(`<h5>${esc(a)} <small>Waffenmeisterschaft${stelle('w|' + a)}</small></h5>`, window.Erklaerung.meisterschaft(a).html)).join('')
+    ].join('');
+    const zauberInhalt = zauber.filter(z => z.d).map((z, i, alle) => artikel(
+          (z.d.stufe !== alle[i - 1]?.d.stufe ? `<h4 class="zgrad${i ? '' : ' erste'}">${z.d.stufe ? `${z.d.stufe}. Grad` : 'Zaubertricks'}</h4>` : '') +
+          `<h5>${esc(z.name)} <small>${esc(z.d.kopf)}${stelle('z|' + z.name)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>`, md(z.d.text))).join('');
+    const regeln = verwiesen(regelInhalt + zauberInhalt);
     const alleOffen = Object.values(offen).flat();
     const bogenBlaetter = original();
     return `<div class="werkzeug nichtdrucken">
@@ -270,6 +280,7 @@
         <div class="druckzeile"><label><input type="checkbox" id="mit-anhang"${druck['mit-anhang'] ? ' checked' : ''}> Anhang mit Regeltexten drucken</label>
         ${engWahl('anhang', 'Regeltexte')}</div>
         ${zauber.some(z => z.d) ? `<div class="druckzeile"><label><input type="checkbox" id="mit-zauber"${druck['mit-zauber'] ? ' checked' : ''}> Zauberbeschreibungen drucken</label>${engWahl('zauber', 'Zauberbeschreibungen')}</div>` : ''}
+        ${regeln.length ? `<div class="druckzeile"><span>Regeln zu Aktionen drucken:</span>${regeln.map(n => `<label><input type="checkbox" data-aktionsregel="${n}"${gewollt(n) ? ' checked' : ''}> ${n}</label>`).join('')}</div>` : ''}
         ${b.zielsicher.length ? `<fieldset class="zielsicher"><legend>Zielsicherer Schlag als eigene Angriffszeile</legend>
           ${b.zielsicher.map(x => `<label><input type="checkbox" data-list="zielsicher" value="${esc(x.waffe)}"${(c.zielsicher || []).includes(x.waffe) ? ' checked' : ''}> mit ${esc(x.waffe)} (${x.angriff}, ${esc(x.schaden)})</label>`).join('')}
         </fieldset>` : ''}
@@ -288,12 +299,7 @@
     <div class="blatt anhang${eng('anhang')}" data-teil="anhang"${schrift('anhang')}>
       <h2>Anhang: Regeltexte <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
-        ${mitAktionen([
-          merkmale.map(m => artikel(`<h5>${esc(m.name)} <small>${esc(m.quelle)}${stelle(`m|${m.quelle.replace(/ \d+$/, '')}|${m.name}`)}</small></h5>`, md(m.text))).join(''),
-          speziesMerkmale(c, sp).map(m => artikel(`<h5>${esc(m.name)} <small>${esc(sp.name)}${stelle('a|' + sp.name)}</small></h5>`, md(m.text))).join(''),
-          R.uniq(b.talente.map(x => x.name)).map(n => artikel(`<h5>${esc(n)} <small>Talent${stelle('t|' + n)}</small></h5>`, md(DB.talentMap.get(n)?.text || ''))).join(''),
-          arten.map(a => artikel(`<h5>${esc(a)} <small>Waffenmeisterschaft${stelle('w|' + a)}</small></h5>`, window.Erklaerung.meisterschaft(a).html)).join('')
-        ].join(''))}
+        ${mitAktionen(regelInhalt)}
       </div>
     </div>
     ${metaSeite}
@@ -302,9 +308,7 @@
     ${zauber.some(z => z.d) ? `<div class="blatt anhang zauberseite${eng('zauber')}" data-teil="zauber"${schrift('zauber')}>
       <h2>Anhang: Zaubertricks & Zauber <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
-        ${mitAktionen(zauber.filter(z => z.d).map((z, i, alle) => artikel(
-          (z.d.stufe !== alle[i - 1]?.d.stufe ? `<h4 class="zgrad${i ? '' : ' erste'}">${z.d.stufe ? `${z.d.stufe}. Grad` : 'Zaubertricks'}</h4>` : '') +
-          `<h5>${esc(z.name)} <small>${esc(z.d.kopf)}${stelle('z|' + z.name)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>`, md(z.d.text))).join(''))}
+        ${mitAktionen(zauberInhalt)}
       </div>
     </div>` : ''}
     <div class="kartenblaetter"></div>
@@ -349,7 +353,14 @@
   const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split(/\n{2,}/).map(absatz).join('');
 
   // Regeln zu Aktionen, auf die ein Anhang verweist („Beeinflussen-Aktion“), hängen am Ende dieses Anhangs.
-  const mitAktionen = inhalt => inhalt + Object.keys(window.AKTIONEN).filter(n => new RegExp(n + '-').test(inhalt))
+  // Einzelne Regeln lassen sich abwählen; die Wahl bleibt wie die übrigen Druckeinstellungen erhalten.
+  const verwiesen = inhalt => Object.keys(window.AKTIONEN).filter(n => new RegExp(n + '-').test(inhalt));
+  const gewollt = n => !(druck.ohneAktion || []).includes(n);
+  const aktionsregel = (name, an) => {
+    druck.ohneAktion = (druck.ohneAktion || []).filter(n => n !== name).concat(an ? [] : [name]);
+    localStorage.setItem('dnd.druck', JSON.stringify(druck));
+  };
+  const mitAktionen = inhalt => inhalt + verwiesen(inhalt).filter(gewollt)
     .map(n => artikel(`<h5>${n}-Aktion <small>Regel</small></h5>`, md(window.AKTIONEN[n]))).join('');
 
   // „M (ein Diamant im Wert von mindestens 50 GM, den der Zauber verbraucht)“ → „ein Diamant (≥ 50 GM), wird verbraucht“.
@@ -387,5 +398,5 @@
     window.Vorschau.baue(wurzel);
   }
 
-  window.Bogen = { html, anpassen };
+  window.Bogen = { html, anpassen, aktionsregel };
 })();
