@@ -32,6 +32,9 @@
     return teile;
   }
 
+  // Fundstelle hinter der Herkunftsangabe im Anhang; ohne Angabe in der Buchdatei bleibt sie weg.
+  const stelle = key => (DB.seiten[key] ? ` · ${esc(DB.seiten[key])}` : '');
+
   function html(c, offen) {
     const b = R.berechne(c), sp = R.spezies(c), hg = R.hintergrund(c);
     const wert = (key, standard) => c.bogen[key] ?? standard;
@@ -235,7 +238,7 @@
     const meta = window.Anhang.metamagie(c);
     const metaSeite = meta.length ? `<div class="blatt anhang metaseite${eng('meta')}" data-teil="meta"${schrift('meta')}>
       <h2>Anhang: Metamagie-Optionen <small>${esc(c.name)}</small></h2>
-      <div class="spaltentext">${meta.map(m => artikel(`<h5>${esc(m.name)}${m.gewaehlt ? ' <small>✓ gewählt</small>' : ''}</h5>`,
+      <div class="spaltentext">${meta.map(m => artikel(`<h5>${esc(m.name)} <small>${m.gewaehlt ? '✓ gewählt' : ''}${stelle('x|' + m.name)}</small></h5>`,
         m.text.split('\n').map(z => `<p>${esc(z).replace(/^(Kosten:)/, '<em>$1</em>')}</p>`).join(''))).join('')}</div></div>` : '';
 
     const alleOffen = Object.values(offen).flat();
@@ -264,10 +267,10 @@
     <div class="blatt anhang${eng('anhang')}" data-teil="anhang"${schrift('anhang')}>
       <h2>Anhang: Regeltexte <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
-        ${merkmale.map(m => artikel(`<h5>${esc(m.name)} <small>${esc(m.quelle)}</small></h5>`, md(m.text))).join('')}
-        ${speziesMerkmale(c, sp).map(m => artikel(`<h5>${esc(m.name)} <small>${esc(sp.name)}</small></h5>`, md(m.text))).join('')}
-        ${R.uniq(b.talente.map(x => x.name)).map(n => artikel(`<h5>${esc(n)} <small>Talent</small></h5>`, md(DB.talentMap.get(n)?.text || ''))).join('')}
-        ${arten.map(a => artikel(`<h5>${esc(a)} <small>Waffenmeisterschaft</small></h5>`, window.Erklaerung.meisterschaft(a).html)).join('')}
+        ${merkmale.map(m => artikel(`<h5>${esc(m.name)} <small>${esc(m.quelle)}${stelle(`m|${m.quelle.replace(/ \d+$/, '')}|${m.name}`)}</small></h5>`, md(m.text))).join('')}
+        ${speziesMerkmale(c, sp).map(m => artikel(`<h5>${esc(m.name)} <small>${esc(sp.name)}${stelle('a|' + sp.name)}</small></h5>`, md(m.text))).join('')}
+        ${R.uniq(b.talente.map(x => x.name)).map(n => artikel(`<h5>${esc(n)} <small>Talent${stelle('t|' + n)}</small></h5>`, md(DB.talentMap.get(n)?.text || ''))).join('')}
+        ${arten.map(a => artikel(`<h5>${esc(a)} <small>Waffenmeisterschaft${stelle('w|' + a)}</small></h5>`, window.Erklaerung.meisterschaft(a).html)).join('')}
       </div>
     </div>
     ${metaSeite}
@@ -278,7 +281,7 @@
       <div class="spaltentext">
         ${zauber.filter(z => z.d).map((z, i, alle) => artikel(
           (z.d.stufe !== alle[i - 1]?.d.stufe ? `<h4 class="zgrad${i ? '' : ' erste'}">${z.d.stufe ? `${z.d.stufe}. Grad` : 'Zaubertricks'}</h4>` : '') +
-          `<h5>${esc(z.name)} <small>${esc(z.d.kopf)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>`, md(z.d.text))).join('')}
+          `<h5>${esc(z.name)} <small>${esc(z.d.kopf)}${stelle('z|' + z.name)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>`, md(z.d.text))).join('')}
       </div>
     </div>` : ''}
     <div class="kartenblaetter"></div>
