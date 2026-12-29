@@ -73,7 +73,7 @@
       'Lupine': () => s2('Heulen', pb),
       'Ork': () => { s2('Adrenalinrausch', pb, 'K'); s2('Durchhaltevermögen', 1); },
       'Wandler': () => s2('Wandeln', pb),
-      'Wiedergeborener': () => s2('Wissen aus vergangenem Leben', pb, 'L', '+1W6 bei misslungenem Attributswurf'),
+      'Wiedergeborener': () => s2('Vergangenes Leben', pb, 'L', '+1W6 zum W20'),
       'Zwerg': () => s2('Steingespür', pb)
     })[art]?.();
     if (b.talente.some(t => t.name === 'Glückspilz')) out.push({ key: 'talent-Glückspunkte', name: 'Glückspunkte', max: pb, rast: 'L', w: '' });
