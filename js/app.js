@@ -542,7 +542,24 @@
       : '<p class="hinweis">Wähle einen Hintergrund, um den Bonus zu verteilen.</p>';
     return karte('Attributswerte', kopf) + karte('Zuweisen', `${bonusInfo}<div class="attribute">${C.ATTR.map(a => `<div class="attr"><h4>${a.name}</h4>${zuweisung(a)}
       ${bonusKnoepfe(a)}<div class="gross">${b.att[a.id]}</div><div>${R.vz(R.mod(b.att[a.id]))}</div></div>`).join('')}</div>
-      <p class="klein">Große Zahl: Endwert inklusive Hintergrund, Talenten und Klassenmerkmalen.</p>`);
+      <p class="klein">Große Zahl: Endwert inklusive Hintergrund, Talenten und Klassenmerkmalen.</p>`) + attributErklaerung();
+  }
+
+  // Wortlaut aus der SRD 5.2.1, Tabellen „Attributsbeschreibungen“ und „Beispiele für Attributswürfe“.
+  const ATTR_INFO = {
+    str: ['Körperliche Kraft', 'etwas zu heben, zu schieben, zu ziehen oder zu zerstören'],
+    dex: ['Beweglichkeit, Reflexe und Gleichgewichtssinn', 'sich geschickt, rasch oder leise zu bewegen'],
+    con: ['Gesundheit und Ausdauer', 'die normalen körperlichen Grenzen zu überwinden'],
+    int: ['Logisches Denken und Erinnerungsvermögen', 'zu überlegen oder sich zu erinnern'],
+    wis: ['Wahrnehmungsvermögen und Geisteskraft', 'Dinge in der Umgebung oder am Verhalten von Kreaturen zu bemerken'],
+    cha: ['Selbstvertrauen, Selbstsicherheit, Charme', 'Kreaturen zu beeinflussen, zu unterhalten oder zu täuschen']
+  };
+  function attributErklaerung() {
+    return karte('Was die Attribute beeinflussen', `<div class="attrinfo">${C.ATTR.map(a => {
+      const f = Object.keys(C.FERTIGKEITEN).filter(n => C.FERTIGKEITEN[n] === a.id);
+      return `<div><strong>${a.name}</strong><br>${ATTR_INFO[a.id][0]}.<br>Würfeln, um ${ATTR_INFO[a.id][1]}.<br><span class="klein">Fertigkeiten: ${f.join(', ') || 'keine'}</span></div>`;
+    }).join('')}</div>
+      <p class="klein">Quelle: Systemreferenzdokument 5.2.1.</p>`);
   }
 
   // ---------- Schritt: Entscheidungen ----------
