@@ -288,10 +288,12 @@
     <div class="blatt anhang${eng('anhang')}" data-teil="anhang"${schrift('anhang')}>
       <h2>Anhang: Regeltexte <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
-        ${merkmale.map(m => artikel(`<h5>${esc(m.name)} <small>${esc(m.quelle)}${stelle(`m|${m.quelle.replace(/ \d+$/, '')}|${m.name}`)}</small></h5>`, md(m.text))).join('')}
-        ${speziesMerkmale(c, sp).map(m => artikel(`<h5>${esc(m.name)} <small>${esc(sp.name)}${stelle('a|' + sp.name)}</small></h5>`, md(m.text))).join('')}
-        ${R.uniq(b.talente.map(x => x.name)).map(n => artikel(`<h5>${esc(n)} <small>Talent${stelle('t|' + n)}</small></h5>`, md(DB.talentMap.get(n)?.text || ''))).join('')}
-        ${arten.map(a => artikel(`<h5>${esc(a)} <small>Waffenmeisterschaft${stelle('w|' + a)}</small></h5>`, window.Erklaerung.meisterschaft(a).html)).join('')}
+        ${mitAktionen([
+          merkmale.map(m => artikel(`<h5>${esc(m.name)} <small>${esc(m.quelle)}${stelle(`m|${m.quelle.replace(/ \d+$/, '')}|${m.name}`)}</small></h5>`, md(m.text))).join(''),
+          speziesMerkmale(c, sp).map(m => artikel(`<h5>${esc(m.name)} <small>${esc(sp.name)}${stelle('a|' + sp.name)}</small></h5>`, md(m.text))).join(''),
+          R.uniq(b.talente.map(x => x.name)).map(n => artikel(`<h5>${esc(n)} <small>Talent${stelle('t|' + n)}</small></h5>`, md(DB.talentMap.get(n)?.text || ''))).join(''),
+          arten.map(a => artikel(`<h5>${esc(a)} <small>Waffenmeisterschaft${stelle('w|' + a)}</small></h5>`, window.Erklaerung.meisterschaft(a).html)).join('')
+        ].join(''))}
       </div>
     </div>
     ${metaSeite}
@@ -300,9 +302,9 @@
     ${zauber.some(z => z.d) ? `<div class="blatt anhang zauberseite${eng('zauber')}" data-teil="zauber"${schrift('zauber')}>
       <h2>Anhang: Zaubertricks & Zauber <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
-        ${zauber.filter(z => z.d).map((z, i, alle) => artikel(
+        ${mitAktionen(zauber.filter(z => z.d).map((z, i, alle) => artikel(
           (z.d.stufe !== alle[i - 1]?.d.stufe ? `<h4 class="zgrad${i ? '' : ' erste'}">${z.d.stufe ? `${z.d.stufe}. Grad` : 'Zaubertricks'}</h4>` : '') +
-          `<h5>${esc(z.name)} <small>${esc(z.d.kopf)}${stelle('z|' + z.name)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>`, md(z.d.text))).join('')}
+          `<h5>${esc(z.name)} <small>${esc(z.d.kopf)}${stelle('z|' + z.name)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>`, md(z.d.text))).join(''))}
       </div>
     </div>` : ''}
     <div class="kartenblaetter"></div>
@@ -345,6 +347,10 @@
   });
 
   const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split(/\n{2,}/).map(absatz).join('');
+
+  // Regeln zu Aktionen, auf die ein Anhang verweist („Beeinflussen-Aktion“), hängen am Ende dieses Anhangs.
+  const mitAktionen = inhalt => inhalt + Object.keys(window.AKTIONEN).filter(n => new RegExp(n + '-').test(inhalt))
+    .map(n => artikel(`<h5>${n}-Aktion <small>Regel</small></h5>`, md(window.AKTIONEN[n]))).join('');
 
   // „M (ein Diamant im Wert von mindestens 50 GM, den der Zauber verbraucht)“ → „ein Diamant (≥ 50 GM), wird verbraucht“.
   const materialKurz = komponenten => (/\bM ?\((.*)\)/.exec(komponenten || '')?.[1] || '')
