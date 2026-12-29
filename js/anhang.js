@@ -6,8 +6,77 @@
   // ---------- Ressourcen ----------
   // Ab welcher Stufe, wie viele, und nach welcher Rast zurück: 'K' kurze oder lange, 'L' lange,
   // 'k' eine bei kurzer, alle bei langer Rast.
+  // ---------- Resistenzen, Immunitäten, Anfälligkeiten ----------
+  const HSW = 'Hieb, Stich, Wucht';
+  // Merkmalname → Zeilen [Art, wogegen, Bedingung]
+  const SCHUTZ = {
+    'Kampfrausch': [['Res', HSW, 'im Kampfrausch']],
+    'Geistloser Kampfrausch': [['Imm', 'Bezaubert, Verängstigt', 'im Kampfrausch']],
+    'Kampfrausch der Götter': [['Res', 'Gleißend, Nekrotisch, Psychisch', 'in Kriegergestalt']],
+    'Kampfrausch der Wildnis': [['Res', 'alles außer Energie, Gleißend, Nekrotisch, Psychisch', 'Kampfrausch, Bär']],
+    'Chemische Meisterschaft': [['Res', 'Säure, Gift']],
+    'Sturmgeboren': [['Res', 'Blitz, Kälte, Schall', 'bei Grimm der See']],
+    'Voller Sterne': [['Res', HSW, 'in Sterngestalt']],
+    'Gleißende Seele': [['Res', 'Gleißend']],
+    'Betörende Abwehr': [['Imm', 'Bezaubert']],
+    'Gedankenschild': [['Res', 'Psychisch']],
+    'Form des Schreckens': [['Imm', 'Verängstigt', 'in Form des Schreckens']],
+    'Nekrotische Hülle': [['Res', 'Nekrotisch'], ['Imm', 'Nekrotisch', 'in Form des Schreckens']],
+    'Überlegener Schrecken': [['Res', HSW, 'in Form des Schreckens']],
+    'Bewachter Wille': [['Res', 'Psychisch']],
+    'Verkörperung der Schlacht': [['Res', HSW]],
+    'Zauberresistenz': [['Res', 'Schaden durch Zauber']],
+    'Überlegene Verteidigung': [['Res', 'alles außer Energie', '1 Min., 3 Fokuspunkte']],
+    'Elementarer Schritt': [['Res', 'Blitz, Feuer, Kälte, Säure oder Schall (eine)', 'Elementare Einstimmung']],
+    'Aura der Tapferkeit': [['Imm', 'Verängstigt', 'in der Aura']],
+    'Aura der Hingabe': [['Imm', 'Bezaubert', 'in der Aura']],
+    'Aura der Abwehr': [['Res', 'Nekrotisch, Psychisch, Gleißend', 'in der Aura']],
+    'Uralte Macht': [['Imm', 'Erschöpft']],
+    'Widerstandskraft des Unholds': [['Res', '______ (nach Rast wählen)']],
+    'Elementare Affinität': [['Res', '______ (Blitz, Feuer, Gift, Kälte, Säure)']],
+    'Psychische Verteidigung': [['Res', 'Psychisch']],
+    'Schattenform': [['Res', 'alles außer Energie, Gleißend', 'in Schattenform']]
+  };
+  function widerstaende(c, b) {
+    const zeilen = [];
+    const sp = R.spezies(c), art = sp?.name, opt = sp?.optionen?.find(o => o.name === c.spezies.option);
+    const fest = { 'Aasimar': 'Gleißend, Nekrotisch', 'Dhampir': 'Nekrotisch', 'Kalashtar': 'Psychisch', 'Kriegsgeschmiedeter': 'Gift', 'Zwerg': 'Gift' }[art];
+    if (fest) zeilen.push(['Res', fest, '']);
+    if (opt?.resistenz) zeilen.push(['Res', opt.resistenz, '']);
+    R.merkmale(c).forEach(m => {
+      if (m.name === 'Schutz der Natur') {
+        const land = c.klassen.find(k => k.wahlen.land)?.wahlen.land;
+        zeilen.push(['Imm', 'Vergiftet', ''], ['Res', { 'Gemäßigt': 'Blitz', 'Polar': 'Kälte', 'Trocken': 'Feuer', 'Tropisch': 'Gift' }[land] || '______ (je nach Land)', '']);
+      } else (SCHUTZ[m.name] || []).forEach(z => zeilen.push(z));
+    });
+    const talent = n => b.talente.some(t => t.name === n);
+    if (talent('Mal des Sturms')) zeilen.push(['Res', 'Blitz', '']);
+    if (talent('Gabe der Energieresistenz')) zeilen.push(['Res', '______, ______ (nach Rast wählen)', '']);
+    if (talent('Gabe des Nachtgeists')) zeilen.push(['Res', 'alles außer Gleißend, Psychisch', 'Dämmerlicht/Dunkelheit']);
+    const kopf = { Res: 'Resistent', Imm: 'Immun', Anf: 'Anfällig' };
+    return R.uniq(zeilen.map(([a, was, wann]) => `${kopf[a]}: ${was}${wann ? ` (${wann})` : ''}`)).join('\n');
+  }
+
   function ressourcen(c, b) {
     const out = [];
+    // Begrenzt nutzbare Fähigkeiten der Spezies und das Talent Glückspilz.
+    const art = R.spezies(c)?.name, pb = b.pb;
+    const s2 = (name, max, rast = 'L', w = '', ab = 1) => { if (b.stufe >= ab) out.push({ key: `art-${name}`, name, max, rast, w }); };
+    ({
+      'Aasimar': () => { s2('Heilende Hände', 1, 'L', `${pb}W4`); s2('Celestische Offenbarung', 1, 'L', '', 3); },
+      'Dhampir': () => s2('Vampirbiss: Verstärkung', pb),
+      'Drachenblütiger': () => { s2('Odemwaffe', pb); s2('Drakonischer Flug', 1, 'L', '', 5); },
+      'Gnom': () => { if (c.spezies.option === 'Waldgnom') s2('Mit Tieren sprechen (frei)', pb); },
+      'Goliath': () => { s2('Riesische Abstammung', pb); s2('Große Gestalt', 1, 'L', '', 5); },
+      'Hexblut': () => { s2('Gruselzeichen', 1); s2('Hexmagie (je Zauber 1×)', 2); },
+      'Khoravar': () => s2('Widerstand gegen Lethargie (1W4 LR)', 1),
+      'Lupine': () => s2('Heulen', pb),
+      'Ork': () => { s2('Adrenalinrausch', pb, 'K'); s2('Durchhaltevermögen', 1); },
+      'Wandler': () => s2('Wandeln', pb),
+      'Wiedergeborener': () => s2('Wissen aus vergangenem Leben', pb, 'L', '+1W6 bei misslungenem Attributswurf'),
+      'Zwerg': () => s2('Steingespür', pb)
+    })[art]?.();
+    if (b.talente.some(t => t.name === 'Glückspilz')) out.push({ key: 'talent-Glückspunkte', name: 'Glückspunkte', max: pb, rast: 'L', w: '' });
     c.klassen.forEach(k => {
       const s = Number(k.stufe), werte = R.klasse(k.id).werte, uk = s >= 3 ? k.unterklasse : '';
       const mod = a => Math.max(1, R.mod(b.att[a]));
@@ -253,5 +322,5 @@
     }).sort((a, b) => b.gewaehlt - a.gewaehlt || a.name.localeCompare(b.name, 'de'));
   }
 
-  window.Anhang = { ressourcen, tabellen, tabelleHtml, metamagie };
+  window.Anhang = { ressourcen, widerstaende, tabellen, tabelleHtml, metamagie };
 })();

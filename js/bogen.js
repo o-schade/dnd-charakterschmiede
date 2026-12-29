@@ -132,7 +132,9 @@
         t('uebwaffen', ueb.waffen.map(x => waffUeb[x]).join(', '), 24, 1063, 308, 74) + t('uebwerkzeug', b.werkzeuge.join(', '), 24, 1157, 308, 38) +
         angriffFelder +
         t('merkmale', merkZeilen.slice(0, mitte).join('\n'), 362, 558, 280, 322 - hoehe) + t('merkmale2', merkZeilen.slice(mitte).join('\n'), 653, 558, 280, 322 - hoehe) + vorratFelder +
-        t('spmerkmale', spMerkmale, 361, 940, 265, 268) + t('talente', talente, 655, 940, 278, 268));
+        t('spmerkmale', spMerkmale, 361, 940, 265, 268) + t('talente', talente, 655, 940, 278, 184) +
+        // Unteres Drittel des Talente-Kastens: abgegrenzt für Resistenzen und Ähnliches.
+        `<div class="of restitel" style="${ort(655, 1128, 278, 16)}">Resistenzen &amp; Anfälligkeiten</div>` + t('widerstand', window.Anhang.widerstaende(c, b), 655, 1146, 278, 62));
 
       // Seite 2: Zauber und alles Weitere. Passen nicht alle Zauber auf eine Seite, folgt eine weitere.
       const seiten = Math.max(1, Math.ceil(zauber.length / 30));
