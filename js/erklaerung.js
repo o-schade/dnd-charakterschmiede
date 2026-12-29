@@ -35,7 +35,7 @@
   const MEISTERSCHAFT = {
     'Auslaugen': 'Triffst du eine Kreatur, hat sie beim nächsten Angriffswurf vor Beginn deines nächsten Zugs Nachteil.',
     'Einkerben': 'Den zusätzlichen Angriff durch „Leicht“ führst du als Teil der Angriffsaktion statt als Bonusaktion aus (1× pro Zug).',
-    'Plagen': 'Nach Treffer mit Schaden hast du beim nächsten Angriffswurf gegen diese Kreatur Vorteil.',
+    'Plagen': 'Nach Treffer mit Schaden bist du beim nächsten Angriffswurf gegen diese Kreatur im Vorteil (bis Ende deines nächsten Zugs).',
     'Spalten': 'Triffst du im Nahkampf, kannst du eine zweite Kreatur daneben angreifen; Schaden ohne Attributsmodifikator (1× pro Zug).',
     'Stoßen': 'Du stößt eine höchstens große Kreatur bei einem Treffer bis zu 3 m von dir weg.',
     'Streifen': 'Verfehlst du, erleidet das Ziel trotzdem Schaden in Höhe deines Attributsmodifikators.',
@@ -128,5 +128,8 @@
     return html ? { titel, html } : null;
   }
 
-  window.Erklaerung = { erklaere };
+  // Waffenmeisterschaft: Kurzfassung für den Bogen, Wortlaut aus dem Buch (falls geladen) für den Anhang.
+  const meisterschaft = name => ({ kurz: MEISTERSCHAFT[name] || '', html: buch(name, 'Ausrüstung') || md(MEISTERSCHAFT[name]) });
+
+  window.Erklaerung = { erklaere, meisterschaft };
 })();

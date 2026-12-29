@@ -55,6 +55,8 @@
     const bilder = window.BOGENBILDER || window.BOGENVORLAGE;
     // Alle Maße beziehen sich auf eine 960 × 1232 große Seite.
     let alleAngriffe = [];
+    // Die Arten der gewählten Waffenmeisterschaften, erklärt unter den Talenten und im Anhang.
+    const arten = R.uniq(c.klassen.flatMap(k => k.wahlen.meisterschaft || []).map(n => DB.gegenstandMap.get(n)?.waffe?.beherrschung).filter(Boolean));
     const original = () => {
       const ort = (x, y, w, h) => `left:${(x / 9.6).toFixed(2)}%;top:${(y / 12.32).toFixed(2)}%;width:${(w / 9.6).toFixed(2)}%;height:${(h / 12.32).toFixed(2)}%`;
       const geaendert = key => c.bogen[key] != null ? ' geaendert' : '';
@@ -102,7 +104,7 @@
 
       // Waffenmeisterschaften als eigener Punkt unter den Talenten.
       const meister = R.uniq(c.klassen.flatMap(k => k.wahlen.meisterschaft || [])).map(n => `${n} (${DB.gegenstandMap.get(n)?.waffe?.beherrschung || '?'})`);
-      if (meister.length) talente += `${talente ? '\n\n' : ''}Waffenmeisterschaften: ${meister.join(', ')}`;
+      if (meister.length) talente += `${talente ? '\n\n' : ''}Waffenmeisterschaften: ${meister.join(', ')}` + arten.map(a => `\n• ${a}: ${window.Erklaerung.meisterschaft(a).kurz}`).join('');
       const merkZeilen = [...(festwerte ? festwerte.split('\n') : []), ...merkmale.map(m => `• ${m.name} (${m.quelle})`), ...(wahlen ? wahlen.split('\n') : [])];
       const mitte = Math.ceil(merkZeilen.length / 2);
       const ueb = b.uebungen;
@@ -236,6 +238,7 @@
       <div class="spaltentext">
         ${merkmale.map(m => artikel(`<h5>${esc(m.name)} <small>${esc(m.quelle)}</small></h5>`, md(m.text))).join('')}
         ${R.uniq(b.talente.map(x => x.name)).map(n => artikel(`<h5>${esc(n)} <small>Talent</small></h5>`, md(DB.talentMap.get(n)?.text || ''))).join('')}
+        ${arten.map(a => artikel(`<h5>${esc(a)} <small>Waffenmeisterschaft</small></h5>`, window.Erklaerung.meisterschaft(a).html)).join('')}
       </div>
     </div>
     ${metaSeite}
