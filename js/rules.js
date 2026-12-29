@@ -668,7 +668,7 @@
       const viel = p.match(/Vielseitig \((\w+)\)/);
       const schaden = `${wuerfel}${a ? ' ' + vz(a) : ''} ${w.art}` + (viel ? ` (zweih. ${viel[1]})` : '');
       const notiz = [meister.includes(g.name) ? 'Meisterschaft: ' + w.beherrschung : '', p === '−' ? '' : p].filter(Boolean).join(' · ');
-      return { name: g.name, angriff: vz(angriff), schaden, notiz };
+      return { name: g.name, angriff: vz(angriff), schaden, notiz, geuebt };
     });
     const unbewaffnet = kampfkunst ? Math.max(mod(att.str), mod(att.dex)) : mod(att.str);
     const sp = spezies(c), art = sp?.unbewaffnetArt || 'Wucht';
