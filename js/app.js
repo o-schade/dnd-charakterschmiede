@@ -53,7 +53,7 @@
     spezies: { id: 'mensch', option: '', groesse: '', zauberAttr: '', skill: '', skill2: '', werkzeug: '', trick: '', talent: '' },
     boost: { werte: {}, frei: false }, entfernt: {},
     werte: { methode: 'standard', pool: [15, 14, 13, 12, 10, 8], wurfDetails: [], zuweisung: {} },
-    talentWahl: {}, sprachen: [], zielsicher: [], tp: { modus: 'fix', wuerfe: {} },
+    talentWahl: {}, sprachen: [], zielsicher: [], angriffUnten: [], tp: { modus: 'fix', wuerfe: {} },
     ausruestung: { klasse: 0, hintergrund: 'paket' }, kauf: [],
     stufenGeld: { aktiv: false, w10: '' }, bogen: {}
   });
@@ -1288,6 +1288,7 @@
     if (d.filter) { if ((filter[d.filter] || '') !== el.value) { filter[d.filter] = el.value; render(); } return; }
     if (d.klasse != null || d.bind || (d.list && el.checked)) zuletzt = el.value;
     if (d.klasse != null) { c.klassen[+d.klasse] = { id: el.value, stufe: c.klassen[+d.klasse].stufe, unterklasse: '', wahlen: {} }; if (+d.klasse === 0) c.ausruestung.klasse = 0; }
+    else if (d.angriffOben != null) c.angriffUnten = el.checked ? c.angriffUnten.filter(n => n !== d.angriffOben) : [...c.angriffUnten, d.angriffOben];
     else if (d.list) {
       const arr = get(c, d.list) || [];
       set(c, d.list, el.checked ? [...arr, el.value] : arr.filter(x => x !== el.value));

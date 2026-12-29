@@ -85,7 +85,7 @@
     // oder sonst der eigenen Vorlage aus vorlage.js.
     const bilder = window.BOGENBILDER || window.BOGENVORLAGE;
     // Alle Maße beziehen sich auf eine 960 × 1232 große Seite.
-    let alleAngriffe = [];
+    let alleAngriffe = [], angriffeOben = [], angriffeUnten = [];
     // Die Arten der gewählten Waffenmeisterschaften, erklärt unter den Talenten und im Anhang.
     const arten = R.uniq(c.klassen.flatMap(k => k.wahlen.meisterschaft || []).map(n => DB.gegenstandMap.get(n)?.waffe?.beherrschung).filter(Boolean));
     const original = () => {
@@ -139,8 +139,12 @@
       // Selbst angehakte Zeilen stehen direkt nach den Waffen, damit sie bei wenig Platz nicht zuerst wegfallen.
       alleAngriffe = [...b.angriffe.filter(x => x.name !== 'Waffenloser Schlag'),
         ...b.zielsicher.filter(x => (c.zielsicher || []).includes(x.waffe)), ...tricks, ...b.angriffe.filter(x => x.name === 'Waffenloser Schlag')];
+      // Sechs Zeilen im Kasten: Was abgewählt ist oder nicht mehr passt, steht mit denselben Angaben bei den Klassenmerkmalen.
+      const oben = alleAngriffe.filter(a => !(c.angriffUnten || []).includes(a.name));
+      angriffeOben = oben.slice(0, 6);
+      angriffeUnten = alleAngriffe.filter(a => !angriffeOben.includes(a));
       const angriffFelder = [0, 1, 2, 3, 4, 5].map(i => {
-        const a = alleAngriffe[i] || {}, y = 317 + i * 31;
+        const a = angriffeOben[i] || {}, y = 317 + i * 31;
         return (a.meisterschaft ? e(`atk${i}n`, a.name + ' (Meisterschaft)', 362, y, 168, 20, 'klein') : e(`atk${i}n`, a.name || '', 362, y, 168, 20)) + e(`atk${i}a`, a.angriff || '', 535, y, 70, 20, 'mitte') +
           e(`atk${i}s`, a.schaden || '', 611, y, 119, 20, 'klein') + // Lange Notizen bekommen zwei Zeilen, statt am Rand abgeschnitten zu werden.
           (wert(`atk${i}x`, a.notiz || '').length > 55 ? t(`atk${i}x`, a.notiz || '', 735, y - 5, 205, 29, 'klein') : e(`atk${i}x`, a.notiz || '', 735, y, 205, 20, 'klein'));
@@ -150,6 +154,8 @@
       const meister = R.uniq(c.klassen.flatMap(k => k.wahlen.meisterschaft || [])).map(n => `${n} (${DB.gegenstandMap.get(n)?.waffe?.beherrschung || '?'})`);
       if (meister.length) talente += `${talente ? '\n\n' : ''}Waffenmeisterschaften: ${meister.join(', ')}` + arten.map(a => `\n• ${a}: ${window.Erklaerung.meisterschaft(a).kurz}`).join('');
       const merkZeilen = [...(festwerte ? festwerte.split('\n') : []), ...merkmale.map(m => `• ${m.name} (${m.quelle})`), ...(wahlen ? wahlen.split('\n') : [])];
+      if (angriffeUnten.length) merkZeilen.push('', 'Weitere Angriffe:', ...angriffeUnten.map(x =>
+        `• ${x.name}${x.meisterschaft ? ' (Meisterschaft)' : ''}: ${[x.angriff, x.schaden].filter(Boolean).join(', ')}${x.notiz ? ` · ${x.notiz}` : ''}`));
       const mitte = Math.ceil(merkZeilen.length / 2);
       const ueb = b.uebungen;
 
@@ -266,8 +272,10 @@
         ${zauber.some(z => z.d) ? `<div class="druckzeile"><label><input type="checkbox" id="mit-zauber"${druck['mit-zauber'] ? ' checked' : ''}> Zauberbeschreibungen drucken</label>${engWahl('zauber', 'Zauberbeschreibungen')}</div>` : ''}
         ${b.zielsicher.length ? `<fieldset class="zielsicher"><legend>Zielsicherer Schlag als eigene Angriffszeile</legend>
           ${b.zielsicher.map(x => `<label><input type="checkbox" data-list="zielsicher" value="${esc(x.waffe)}"${(c.zielsicher || []).includes(x.waffe) ? ' checked' : ''}> mit ${esc(x.waffe)} (${x.angriff}, ${esc(x.schaden)})</label>`).join('')}
-          ${alleAngriffe.length > 6 ? `<p class="hinweis">Der Bogen hat nur sechs Zeilen. Nicht mehr darauf: ${alleAngriffe.slice(6).map(x => esc(x.name)).join(', ')}.</p>` : ''}
         </fieldset>` : ''}
+        ${angriffeUnten.length ? `<fieldset class="zielsicher angriffwahl"><legend>Angriffe: oben im Kasten (höchstens 6)</legend>
+          ${alleAngriffe.map(x => { const an = angriffeOben.includes(x); return `<label><input type="checkbox" data-angriff-oben="${esc(x.name)}"${an ? ' checked' : angriffeOben.length >= 6 ? ' disabled' : ''}> ${esc(x.name)}</label>`; }).join('')}
+          <p class="klein">Ohne Haken steht ein Angriff mit allen Angaben bei den Klassenmerkmalen. Zum Tauschen erst einen Haken entfernen.</p></fieldset>` : ''}
         ${meta.length ? `<div class="druckzeile"><label><input type="checkbox" id="mit-meta"${druck['mit-meta'] ? ' checked' : ''}> Metamagie-Optionen drucken</label>${engWahl('meta', 'Metamagie')}</div>` : ''}
         ${refs.length ? `<div class="druckzeile"><label><input type="checkbox" id="mit-ref"${druck['mit-ref'] ? ' checked' : ''}> Tabellen drucken</label>${engWahl('ref', 'Tabellen')}</div>` : ''}
         ${tabellen.length ? `<div class="druckzeile"><label><input type="checkbox" id="mit-tabelle"${druck['mit-tabelle'] ? ' checked' : ''}> ${tabellen.map(tb => esc(tb.titel)).join(' · ')}: Tabelle drucken</label>${engWahl('tabelle', tabellen.length > 1 ? 'Tabellen' : 'Tabelle')}</div>` : ''}
