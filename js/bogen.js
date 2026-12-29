@@ -299,7 +299,7 @@
     <div class="blatt anhang${eng('anhang')}" data-teil="anhang"${schrift('anhang')}>
       <h2>Anhang: Regeltexte <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
-        ${mitAktionen(regelInhalt)}
+        ${regelInhalt + aktionsArtikel(regeln)}
       </div>
     </div>
     ${metaSeite}
@@ -308,7 +308,7 @@
     ${zauber.some(z => z.d) ? `<div class="blatt anhang zauberseite${eng('zauber')}" data-teil="zauber"${schrift('zauber')}>
       <h2>Anhang: Zaubertricks & Zauber <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
-        ${mitAktionen(zauberInhalt)}
+        ${zauberInhalt}
       </div>
     </div>` : ''}
     <div class="kartenblaetter"></div>
@@ -352,7 +352,7 @@
 
   const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split(/\n{2,}/).map(absatz).join('');
 
-  // Regeln zu Aktionen, auf die ein Anhang verweist („Beeinflussen-Aktion“), hängen am Ende dieses Anhangs.
+  // Regeln zu Aktionen, auf die Merkmale oder Zauber verweisen („Beeinflussen-Aktion“), stehen am Ende der Regeltexte.
   // Einzelne Regeln lassen sich abwählen; die Wahl bleibt wie die übrigen Druckeinstellungen erhalten.
   const verwiesen = inhalt => Object.keys(window.AKTIONEN).filter(n => new RegExp(n + '-').test(inhalt));
   const gewollt = n => !(druck.ohneAktion || []).includes(n);
@@ -360,7 +360,7 @@
     druck.ohneAktion = (druck.ohneAktion || []).filter(n => n !== name).concat(an ? [] : [name]);
     localStorage.setItem('dnd.druck', JSON.stringify(druck));
   };
-  const mitAktionen = inhalt => inhalt + verwiesen(inhalt).filter(gewollt)
+  const aktionsArtikel = namen => namen.filter(gewollt)
     .map(n => artikel(`<h5>${n}-Aktion <small>Regel</small></h5>`, md(window.AKTIONEN[n]))).join('');
 
   // „M (ein Diamant im Wert von mindestens 50 GM, den der Zauber verbraucht)“ → „ein Diamant (≥ 50 GM), wird verbraucht“.
