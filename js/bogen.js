@@ -102,6 +102,19 @@
         int: [237, 232, 299, [331, 354, 376, 398, 420]], wis: [237, 509, 576, [607, 629, 652, 675, 698]], cha: [237, 785, 853, [884, 907, 929, 951]]
       };
       const reihenfolge = { wis: ['Heilkunde', 'Mit Tieren umgehen', 'Motiv erkennen', 'Überlebenskunst', 'Wahrnehmung'] };
+      // Vorteil auf Rettungswürfe eines Attributs: [Attribute, Quelle]. In Klammern, wenn er nur zeitweise gilt.
+      const vorteile = [];
+      if (sp?.name === 'Gnom') vorteile.push([['int', 'wis', 'cha'], 'Gnomische Gerissenheit']);
+      if (sp?.name === 'Kalashtar') vorteile.push([['wis', 'cha'], 'Doppelter Geist']);
+      const hatMerkmal = n => merkmale.some(m => m.name === n);
+      if (hatMerkmal('Gefahrengespür')) vorteile.push([['dex'], 'Gefahrengespür']);
+      if (hatMerkmal('Kampfrausch')) vorteile.push([['str'], 'Kampfrausch', true]);
+      const vorteil = (id, x, rw) => {
+        const q = vorteile.filter(v => v[0].includes(id));
+        if (!q.length) return '';
+        const nurZeitweise = q.every(v => v[2]);
+        return `<div class="of rwvorteil" style="${ort(x + 66, rw - 7, 30, 13)}" title="Vorteil: ${esc(q.map(v => v[1]).join(', '))}">${nurZeitweise ? '(Vorteil)' : 'Vorteil'}</div>`;
+      };
       const attrFelder = C.ATTR.map(a => {
         const [x, y, rw, zeilen] = orte[a.id];
         const links = x - 35;
@@ -109,7 +122,7 @@
         if (reihenfolge[a.id]) liste.sort((p, q) => reihenfolge[a.id].indexOf(p.name) - reihenfolge[a.id].indexOf(q.name));
         return e('mod-' + a.id, R.vz(R.mod(b.att[a.id])), x - 24, y - 17, 48, 32, 'mitte gross') +
           e('att-' + a.id, b.att[a.id], x + 32, y - 11, 44, 26, 'mitte mittel') +
-          k('rp-' + a.id, b.rettung[a.id].geuebt, links, rw) + e('rw-' + a.id, R.vz(b.rettung[a.id].wert), links + 10, rw - 9, 30, 16, 'mitte') +
+          k('rp-' + a.id, b.rettung[a.id].geuebt, links, rw) + e('rw-' + a.id, R.vz(b.rettung[a.id].wert), links + 10, rw - 9, 30, 16, 'mitte') + vorteil(a.id, x, rw) +
           liste.map((f, i) => k('fp-' + f.name, f.geuebt, links, zeilen[i], f.name) + e('fw-' + f.name, R.vz(f.wert) + (f.expertise ? '*' : ''), links + 10, zeilen[i] - 9, 30, 16, 'mitte', f.name)).join('');
       }).join('');
 

@@ -399,3 +399,5 @@ fieldset.zufallbuecher { border: 1px solid var(--rand); border-radius: 6px; disp
 fieldset.zufallbuecher small { flex-basis: 100%; }
 
 .attrinfo { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .8rem 1.4rem; }
+
+.blatt.original div.of.rwvorteil { padding: 0; font-size: .82cqw; font-weight: 700; color: #1b6b2a; white-space: nowrap; overflow: visible; }
