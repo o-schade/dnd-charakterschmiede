@@ -61,7 +61,7 @@
       if (w.meisterschaft?.length) z.push(`Waffenbeherrschung: ${w.meisterschaft.join(', ')}`);
       return z;
     }).join('\n');
-    const spMerkmale = [sopt ? `${sp.wahlName}: ${sopt.name} – ${sopt.text}` : '', ...(sp?.merkmale || []).filter(m => (m.ab || 1) <= b.stufe).map(m => `${m.name}: ${m.text}`)].filter(Boolean).join('\n');
+    const spMerkmale = [sopt ? `${sp.wahlName}: ${sopt.name} – ${sopt.kurz || sopt.text}` : '', ...(sp?.merkmale || []).filter(m => (m.ab || 1) <= b.stufe).map(m => `${m.name}: ${m.kurz || m.text}`)].filter(Boolean).join('\n');
     let talente = b.talente.map(x => `${x.name} (${x.quelle})`).join('\n');
     // Munition steht in einem eigenen Feld mit Stückzahl, damit man im Spiel mitzählen kann.
     const istMunition = name => DB.gegenstandMap.get(name)?.typ === 'Munition' || /^(Pfeile|Bolzen|Munition)\b/.test(name);

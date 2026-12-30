@@ -93,7 +93,7 @@
   function ausVorlage(m) {
     const x = neu(), uebungsbonus = uebung(m.hg.split(' ')[0]);
     x.name = m.name; x.hg = m.hg.split(' ')[0]; x.hgText = m.hg;
-    const t = /^(.*), ([^,]+)$/.exec(m.typ), vorne = t[1];
+    const t = /^(.*), ([^,]+)$/.exec(m.typ) || [m.typ, m.typ, 'neutral'], vorne = t[1];
     x.gesinnung = t[2];
     x.tags = /\((.*)\)/.exec(vorne)?.[1] || '';
     const ohne = vorne.replace(/ \(.*\)/, '');
@@ -207,7 +207,7 @@
   function monster() {
     if (stand !== DB.monster) {
       stand = DB.monster; bibliothek = {};
-      alleMonster = [...new Map([...DB.monster, ...window.MONSTER].map(m => [m.name, m])).values()];
+      alleMonster = [...new Map([...window.MONSTER, ...DB.monster].map(m => [m.name, m])).values()];
     }
     return alleMonster;
   }

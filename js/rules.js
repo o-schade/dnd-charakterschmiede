@@ -20,7 +20,9 @@
         DB.zauber = DB.zauber.map(z => set.has(z.name) && !z.klassen.includes(id) ? Object.assign({}, z, { klassen: [...z.klassen, id] }) : z);
       }
     }
-    DB.gegenstaende = merge([...window.SRD.gegenstaende, ...C.ZUSATZGEGENSTAENDE.map(g => Object.assign({ kopf: '', info: '', text: '' }, g))], sammle('gegenstaende'));
+    // Bücher gehen dem SRD vor; „ersetzt“ nennt den abweichenden SRD-Namen desselben Gegenstands.
+    const sachen = sammle('gegenstaende'), ersetzt = new Map(sachen.filter(g => g.ersetzt).map(g => [g.ersetzt, g.name]));
+    DB.gegenstaende = merge([...window.SRD.gegenstaende, ...C.ZUSATZGEGENSTAENDE.map(g => Object.assign({ kopf: '', info: '', text: '' }, g))].filter(g => !ersetzt.has(g.name)), sachen);
     DB.talente = merge(window.SRD.talente, sammle('talente'));
     DB.spezies = merge(C.SPEZIES, sammle('spezies'));
     DB.hintergruende = merge(C.HINTERGRUENDE, sammle('hintergruende').map(h => Object.assign({ id: 'paket-' + h.name, paket: [], gm: 0 }, h)));
@@ -41,6 +43,7 @@
     // „alle“ als Kurzform für die Fertigkeitsliste in Paketen.
     DB.spezies = DB.spezies.map(s => s.skillWahl === 'alle' ? Object.assign({}, s, { skillWahl: Object.keys(C.FERTIGKEITEN) }) : s);
     DB.gegenstandMap = byName(DB.gegenstaende);
+    ersetzt.forEach((neu, alt) => DB.gegenstandMap.set(alt, DB.gegenstandMap.get(neu)));
     DB.zauberMap = byName(DB.zauber);
     DB.alias.forEach((neu, alt) => DB.zauberMap.set(alt, DB.zauberMap.get(neu)));
     DB.talentMap = byName(DB.talente);
