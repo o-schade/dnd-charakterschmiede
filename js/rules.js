@@ -35,6 +35,7 @@
       DB.klassen = DB.klassen.map(k => p.klassenmerkmale?.[k.id] ? Object.assign({}, k, { merkmale: p.klassenmerkmale[k.id] }) : k);
     }
     DB.nachschlagen = pakete.flatMap(p => p.nachschlagen || []);
+    DB.monster = pakete.flatMap(p => p.monster || []);
     // Fundstellen in den Büchern („SHB S. 101“), Schlüssel je nach Art des Eintrags.
     DB.seiten = Object.assign({}, ...pakete.map(p => p.seiten || {}));
     // „alle“ als Kurzform für die Fertigkeitsliste in Paketen.

@@ -25,7 +25,7 @@
   const ohneAbgewaehlte = (p, benutzt) => {
     if (!buecherAus.has(buch({ quelle: p.name }))) return p;
     const rest = { ...p };
-    for (const k of ['klassen', 'unterklassen', 'spezies', 'hintergruende', 'talente', 'zauber', 'gegenstaende']) {
+    for (const k of ['klassen', 'unterklassen', 'spezies', 'hintergruende', 'talente', 'zauber', 'gegenstaende', 'monster', 'nachschlagen']) {
       if (rest[k]) rest[k] = rest[k].filter(x => benutzt.has(x.id) || benutzt.has(x.name));
     }
     return rest;

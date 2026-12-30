@@ -202,11 +202,20 @@
   const haken = (pfad, label, an) => `<label class="ghaken"><input type="checkbox" data-g="${pfad}" id="g-${pfad}"${an ? ' checked' : ''}> ${esc(label)}</label>`;
   const klapp = (titel, inhalt) => `<details class="gteil"><summary>${titel}</summary>${inhalt}</details>`;
 
-  const bibliothek = {};
+  // Monster aus dem SRD und aus den geladenen Büchern; nach dem Laden eines Pakets neu zusammengestellt.
+  let stand = null, alleMonster = [], bibliothek = {};
+  function monster() {
+    if (stand !== DB.monster) {
+      stand = DB.monster; bibliothek = {};
+      alleMonster = [...new Map([...DB.monster, ...window.MONSTER].map(m => [m.name, m])).values()];
+    }
+    return alleMonster;
+  }
   function eintraege(s) {
+    const liste = monster();
     if (!bibliothek[s]) {
       bibliothek[s] = new Map();
-      for (const m of window.MONSTER) for (const e of m[s] || []) bibliothek[s].set(`${e.n} — ${m.name}`, { n: e.n, t: e.t, von: m.name });
+      for (const m of liste) for (const e of m[s] || []) bibliothek[s].set(`${e.n} — ${m.name}`, { n: e.n, t: e.t, von: m.name });
     }
     return bibliothek[s];
   }
@@ -222,7 +231,7 @@
     </div>`).join('');
     const waffen = s === 'aktionen' || s === 'bonus' || s === 'reaktionen';
     return klapp(titel, `${vorhanden}
-      <div class="zeile">${feld(`Aus dem SRD (${eintraege(s).size} zur Auswahl, tippen zum Suchen)`, `<input type="text" list="g-liste-${s}" id="g-suche-${s}" placeholder="z. B. ${s === 'aktionen' ? 'Biss' : s === 'merkmale' ? 'Rudeltaktik' : s === 'reaktionen' ? 'Parieren' : s === 'bonus' ? 'Behände' : 'Peitschenhieb'}">`, 'gsuche')}<button data-gact="bib" data-s="${s}">Hinzufügen</button></div>
+      <div class="zeile">${feld(`Aus den Monstern (${eintraege(s).size} zur Auswahl, tippen zum Suchen)`, `<input type="text" list="g-liste-${s}" id="g-suche-${s}" placeholder="z. B. ${s === 'aktionen' ? 'Biss' : s === 'merkmale' ? 'Rudeltaktik' : s === 'reaktionen' ? 'Parieren' : s === 'bonus' ? 'Behände' : 'Peitschenhieb'}">`, 'gsuche')}<button data-gact="bib" data-s="${s}">Hinzufügen</button></div>
       <datalist id="g-liste-${s}">${[...eintraege(s).keys()].sort((a, b) => a.localeCompare(b, 'de')).map(k => `<option value="${esc(k)}">`).join('')}</datalist>
       ${waffen ? `<div class="zeile">${feld('Waffenangriff', `<select id="g-waffe-${s}"><option value="">Waffe wählen …</option>${DB.gegenstaende.filter(y => y.waffe).map(y => y.name).sort((a, b) => a.localeCompare(b, 'de')).map(n => opt(n, n, '')).join('')}</select>`)}<button data-gact="waffe" data-s="${s}">Hinzufügen</button></div>` : ''}
       <p>${s === 'aktionen' || s === 'bonus' ? `<button data-gact="zauber" data-s="${s}">Zauberwirken hinzufügen</button> ` : ''}<button data-gact="leer" data-s="${s}">Eigenen Eintrag schreiben</button></p>`);
@@ -230,11 +239,11 @@
 
   function html() {
     const x = g();
-    const namen = window.MONSTER.map(m => m.name).sort((a, b) => a.localeCompare(b, 'de'));
+    const namen = monster().map(m => m.name).sort((a, b) => a.localeCompare(b, 'de'));
     const sprachen = ['Gemeinsprache', ...C.SPRACHEN_STANDARD, ...C.SPRACHEN_SELTEN.filter(s => s !== 'Gemeinsprache')];
     return `<div class="zeile">${feld('Gegner', `<select data-g="aktiv" id="g-aktiv">${liste.map(y => opt(y.id, y.name || 'Unbenannter Gegner', x.id)).join('')}</select>`)}
         <button data-gact="neu">Neu</button><button data-gact="kopie">Kopieren</button><button data-gact="loeschen">Löschen</button></div>
-      <div class="zeile">${feld(`Mit Vorlage beginnen (${namen.length} Monster aus dem SRD)`, '<input type="text" list="g-monster" id="g-vorlage" placeholder="z. B. Bandit">', 'gsuche')}<button data-gact="vorlage">Vorlage übernehmen</button></div>
+      <div class="zeile">${feld(`Mit Vorlage beginnen (${namen.length} Monster)`, '<input type="text" list="g-monster" id="g-vorlage" placeholder="z. B. Bandit">', 'gsuche')}<button data-gact="vorlage">Vorlage übernehmen</button></div>
       <p class="klein">Die Vorlage ersetzt alle Werte des gewählten Gegners.</p>
       <datalist id="g-monster">${namen.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
       <datalist id="g-zauberliste">${[...DB.zauberMap.keys()].sort((a, b) => a.localeCompare(b, 'de')).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
@@ -294,7 +303,7 @@
       if (!confirm(`„${x.name || 'Unbenannter Gegner'}“ löschen?`)) return;
       liste = liste.filter(y => y !== x); if (!liste.length) liste = [neu()]; aktiv = liste[0].id;
     } else if (gact === 'vorlage') {
-      const m = window.MONSTER.find(y => y.name.toLowerCase() === wertVon('g-vorlage').toLowerCase());
+      const m = monster().find(y => y.name.toLowerCase() === wertVon('g-vorlage').toLowerCase());
       if (!m) { alert('Bitte ein Monster aus der Vorschlagsliste wählen.'); return; }
       const n = Object.assign(ausVorlage(m), { id: x.id }); liste[liste.indexOf(x)] = n; aktiv = n.id;
     } else if (gact === 'bib') {
