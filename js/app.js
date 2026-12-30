@@ -17,15 +17,36 @@
   const einzeln = liste => liste.flatMap(p => p.pakete || [p]);
   const gespeichert = await window.Speicher.lade().catch(() => null);
   const pakete = (gespeichert || []).filter(p => !fest.some(f => f.name === p.name));
-  const baueDB = liste => {
-    R.buildDB([...fest, ...einzeln(liste)]);
+  // Aus welchem Buch ein Eintrag stammt; danach werden die Auswahllisten gegliedert.
+  const buch = x => { const q = x?.quelle || ''; return /Ravenloft/i.test(q) ? 'Ravenloft' : /Eberron/i.test(q) ? 'Eberron' : !q || /Spielerhandbuch|Zauberkarten/i.test(q) ? 'Spielerhandbuch' : q; };
+  const BUECHER = ['Spielerhandbuch', 'Ravenloft', 'Eberron'];
+  // Auf der Startseite abgewählte Bücher. Was ein gespeicherter Charakter schon nutzt, bleibt trotzdem erhalten.
+  const buecherAus = new Set(laden('dnd.buecheraus', []));
+  const ohneAbgewaehlte = (p, benutzt) => {
+    if (!buecherAus.has(buch({ quelle: p.name }))) return p;
+    const rest = { ...p };
+    for (const k of ['klassen', 'unterklassen', 'spezies', 'hintergruende', 'talente', 'zauber', 'gegenstaende']) {
+      if (rest[k]) rest[k] = rest[k].filter(x => benutzt.has(x.id) || benutzt.has(x.name));
+    }
+    return rest;
+  };
+  // Alle Texte aus den gespeicherten Charakteren, darunter die Namen ihrer Klassen, Talente und Zauber.
+  const benutzteNamen = (...stand) => {
+    const namen = new Set();
+    const sammle = x => {
+      if (typeof x === 'string') namen.add(x.replace(/^paket-/, ''));
+      else if (x && typeof x === 'object') Object.entries(x).forEach(([k, v]) => { namen.add(k); sammle(v); });
+    };
+    sammle([laden('dnd.chars', {}), laden('dnd.sl', []), ...stand]);
+    return namen;
+  };
+  const baueDB = (liste, dazu) => {
+    const benutzt = buecherAus.size ? benutzteNamen(dazu) : null;
+    R.buildDB([...fest, ...einzeln(liste)].map(p => ohneAbgewaehlte(p, benutzt)));
     window.BOGENBILDER = liste.find(p => p.bogenbilder)?.bogenbilder || festeBilder;
   };
   try { baueDB(pakete); } catch { baueDB([]); }
   const sicherePakete = () => window.Speicher.sichere(pakete).catch(() => frage('Das Paket konnte nicht gespeichert werden. Es gilt nur bis zum Neuladen der Seite.'));
-  // Aus welchem Buch ein Eintrag stammt; danach werden die Auswahllisten gegliedert.
-  const buch = x => { const q = x?.quelle || ''; return /Ravenloft/i.test(q) ? 'Ravenloft' : /Eberron/i.test(q) ? 'Eberron' : !q || /Spielerhandbuch|Zauberkarten/i.test(q) ? 'Spielerhandbuch' : q; };
-  const BUECHER = ['Spielerhandbuch', 'Ravenloft', 'Eberron'];
   const nachBuch = (liste, von) => {
     const g = new Map();
     liste.forEach(x => { const b = von(x); if (!g.has(b)) g.set(b, []); g.get(b).push(x); });
@@ -288,13 +309,13 @@
   const ohneBuecher = new Set(laden('dnd.zufallohne', []));
   const zufallsBuecher = () => R.uniq([...DB.klassen, ...DB.unterklassen, ...DB.spezies, ...DB.hintergruende, ...DB.talente].map(buch))
     .sort((a, b) => ((BUECHER.indexOf(a) + 1) || 9) - ((BUECHER.indexOf(b) + 1) || 9));
-  const erlaubtesBuch = x => !ohneBuecher.has(buch(x));
+  const erlaubtesBuch = x => !ohneBuecher.has(buch(x)) && !buecherAus.has(buch(x));
   // Gibt es in den gewählten Büchern nichts Passendes (z. B. Klassen), zählen alle.
   const ausBuechern = liste => { const l = liste.filter(erlaubtesBuch); return l.length ? l : liste; };
   const werteAusBuechern = werte => { const l = werte.filter(v => { const x = DB.talentMap.get(v) || DB.zauberMap.get(v); return !x || erlaubtesBuch(x); }); return l.length ? l : werte; };
 
   function zufallKarte() {
-    const buecher = zufallsBuecher();
+    const buecher = zufallsBuecher().filter(b => !buecherAus.has(b));
     const buchWahl = buecher.length < 2 ? '' : `<fieldset class="zufallbuecher"><legend>Aus diesen Büchern würfeln</legend>${buecher.map((b, i) => `<label><input type="checkbox" id="zufall-buch-${i}" data-zufallbuch="${esc(b)}"${ohneBuecher.has(b) ? '' : ' checked'}> ${esc(b)}</label>`).join('')}
       <small class="klein">Hat ein Buch zu etwas nichts zu bieten, etwa keine Klassen, wird dafür aus den anderen gewürfelt.</small></fieldset>`;
     const stufe = zufall.stufe || c.klassen[0].stufe;
@@ -974,11 +995,21 @@
   }
 
   // ---------- Schritt: Inhalte ----------
+  function buecherKarte() {
+    const buecher = R.uniq([...fest, ...einzeln(pakete)].map(p => buch({ quelle: p.name }))).filter(b => b !== 'Spielerhandbuch');
+    if (!buecher.length) return '';
+    return karte('Verwendete Bücher', `<fieldset class="zufallbuecher"><legend>Aus diesen Büchern wird ausgewählt und gewürfelt</legend>
+      <label><input type="checkbox" checked disabled> Spielerhandbuch (Grundlage, immer dabei)</label>
+      ${buecher.map((b, i) => `<label><input type="checkbox" id="buch-an-${i}" data-buch="${esc(b)}"${buecherAus.has(b) ? '' : ' checked'}> ${esc(b)}</label>`).join('')}</fieldset>
+      <p class="klein">Gilt für alle Charaktere in diesem Browser. Was ein gespeicherter Charakter schon nutzt, behält er und bleibt deshalb auswählbar.</p>`);
+  }
+
   function sInhalte() {
     return karte('Eigene Inhalte aus deinen Büchern', `<p>Inhaltspakete sind JSON-Dateien mit zusätzlichen Klassen, Spezies, Hintergründen, Talenten, Zaubern, Gegenständen oder Unterklassen. Sie werden <strong>nur in diesem Browser</strong> gespeichert.</p>
       <p><label class="knopf">Paket importieren<input type="file" accept=".json" data-datei="paket" hidden></label></p>
       ${fest.length ? `<p class="klein">Fest eingebaut: ${fest.map(p => esc(p.name)).join(', ')}</p>` : ''}
       ${pakete.length ? `<ul>${pakete.map((p, i) => `<li>${esc(p.name)} <button data-act="paket-weg" data-i="${i}">Entfernen</button></li>`).join('')}</ul>` : '<p class="klein">Keine weiteren Pakete importiert.</p>'}`) +
+      buecherKarte() +
       karte('Lizenz', `<p class="klein">Dieses Werk enthält Material aus dem Systemreferenzdokument 5.2.1 („SRD 5.2.1“) von Wizards of the Coast LLC, verfügbar unter https://www.dndbeyond.com/srd. Das SRD 5.2.1 ist lizenziert gemäß Creative Commons Namensnennung 4.0 International Public License (verfügbar unter https://creativecommons.org/licenses/by/4.0/legalcode.de).</p>`);
   }
 
@@ -1306,6 +1337,12 @@
     if (el.id === 'zufall-unterklasse') { zufall.unterklasse = el.value; return; }
     if (el.id === 'zufall-spezies') { zufall.spezies = el.value; return; }
     if (el.id === 'zufall-stufe') { zufall.stufe = +el.value; render(); return; }
+    if (d.buch) {
+      if (el.checked) buecherAus.delete(d.buch); else buecherAus.add(d.buch);
+      sichern('dnd.buecheraus', [...buecherAus]);
+      speichern(); baueDB(pakete); zufall.klasse = zufall.unterklasse = zufall.spezies = '';
+      c = chars[c.id] = normalisiere(c); render(); return;
+    }
     if (d.zufallbuch) { if (el.checked) ohneBuecher.delete(d.zufallbuch); else ohneBuecher.add(d.zufallbuch); sichern('dnd.zufallohne', [...ohneBuecher]); return; }
     if (d.aktionsregel) { window.Bogen.aktionsregel(d.aktionsregel, el.checked); render(); return; }
     if (d.aufstiegsdruck) {
@@ -1360,6 +1397,7 @@
           pakete.splice(0, pakete.length, ...rest, d); sicherePakete();
         } else {
           if (!Array.isArray(d.klassen)) throw new Error('Keine Charakterdatei.');
+          if (buecherAus.size) baueDB(pakete, d);
           c = normalisiere(d);
           if (!/^[\w-]+$/.test(c.id)) c.id = neu().id;
           chars[c.id] = c;
