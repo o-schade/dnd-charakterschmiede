@@ -404,3 +404,38 @@ fieldset.zufallbuecher small { flex-basis: 100%; }
 .chips.unterwahl { margin-top: .4rem; }
 table.speziesinfo { border-collapse: collapse; margin-bottom: .8rem; }
 table.speziesinfo th, table.speziesinfo td { text-align: left; vertical-align: top; padding: .2rem .8rem .2rem 0; }
+
+/* Gegnergenerator */
+details.gteil { border: 1px solid var(--rand); border-radius: 6px; padding: .3rem .7rem; margin: .4rem 0; }
+details.gteil > summary { cursor: pointer; font-weight: 600; padding: .2rem 0; }
+.geintrag { border-bottom: 1px solid var(--rand); padding-bottom: .5rem; margin-bottom: .5rem; }
+.gsuche { flex: 1 1 16rem; min-width: 0; } .gsuche input { width: 100%; }
+.gfert { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .2rem .8rem; }
+.gfert .feld { min-width: 0; }
+.ghaken { display: inline-block; margin: .15rem .8rem .15rem 0; }
+/* Wertekasten wie in den Büchern von 2024 */
+.monsterkasten { --mk-rot: #7c1f1b; max-width: 26rem; margin: 1rem auto 0; padding: 1rem 1.1rem; background: #fff; color: #1a1a1a; border: 1px solid #c9c9c9; border-radius: 4px; font: 9.5pt/1.35 Optima, Candara, "Gill Sans", "Gill Sans MT", "Segoe UI", sans-serif; overflow-wrap: break-word; }
+.monsterkasten.breit { max-width: 100%; column-count: 2; column-gap: 1.4rem; }
+.monsterkasten h3 { margin: 0; padding: .15rem .3rem; background: #d9d9d9; color: var(--mk-rot); font: 700 15pt/1.2 "Gill Sans", "Gill Sans MT", Optima, Candara, "Segoe UI", sans-serif; border-bottom: 1px solid #888; }
+.monsterkasten p { margin: 0 0 .4em; }
+.monsterkasten .mk-typ { font-style: italic; color: #666; margin: .1rem 0 .5rem; }
+.monsterkasten .mk-z { margin: 0; }
+.monsterkasten .mk-z b { color: var(--mk-rot); }
+.mk-kopf { display: flex; justify-content: space-between; gap: 1rem; }
+.mk-attribute { display: flex; gap: .5rem; margin: .4rem 0 .6rem; break-inside: avoid; }
+.mk-att { flex: 1; border-collapse: collapse; font-size: 9pt; }
+.mk-att th, .mk-att td { padding: .1rem .2rem; text-align: center; white-space: nowrap; }
+.mk-att thead th { font-size: 6.5pt; font-weight: 400; color: #777; padding: 0; }
+.mk-att tbody th { color: var(--mk-rot); text-align: left; font-variant: small-caps; font-size: 10pt; }
+.mk-att tbody th, .mk-att tbody td { background: #d9d9d9; border-bottom: 2px solid #fff; }
+.mk-att tbody td:nth-child(n+3) { background: #ececec; }
+.monsterkasten h4 { margin: .7rem 0 .35rem; color: var(--mk-rot); font: 400 12.5pt/1.2 "Gill Sans", "Gill Sans MT", Optima, Candara, "Segoe UI", sans-serif; border-bottom: 1px solid var(--mk-rot); break-after: avoid; }
+.monsterkasten .mk-zusatz { margin-top: -.3em; }
+#gegnerdruck { display: none; }
+@media print {
+  body.druck-gegner > * { display: none !important; }
+  body.druck-gegner > #gegnerdruck { display: block !important; padding: 10mm; background: #fff; }
+  body.druck-gegner .monsterkasten { margin: 0; border: 0; padding: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body.druck-gegner .monsterkasten:not(.breit) { max-width: 90mm; }
+  .monsterkasten p { break-inside: avoid; }
+}

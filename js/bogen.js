@@ -398,5 +398,5 @@
     window.Vorschau.baue(wurzel);
   }
 
-  window.Bogen = { html, anpassen, aktionsregel };
+  window.Bogen = { html, anpassen, aktionsregel, speziesMerkmale };
 })();

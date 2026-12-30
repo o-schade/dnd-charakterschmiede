@@ -1099,7 +1099,8 @@
       <p><label class="knopf${voll ? ' aus' : ''}">Charaktere importieren<input type="file" accept=".json" multiple data-datei="sl" id="sl-datei"${voll ? ' disabled' : ''} hidden></label></p>
       ${eigene.length && !voll ? `<p><select id="sl-eigene" aria-label="Gespeicherten Charakter hinzufügen"><option value="">Aus diesem Browser hinzufügen …</option>${eigene.map(x => option(x.id, x.name || 'Unbenannter Charakter', '')).join('')}</select></p>` : ''}
       ${gruppe.length ? `<div class="attribute">${gruppe.map(zeile).join('')}</div>` : ''}`) +
-      karte('Übersicht für den Spielleiterschirm', '<p>Hier entsteht eine A4-Seite mit den wichtigsten Werten der Gruppe. Welche Angaben darauf kommen, ist noch offen.</p>');
+      karte('Übersicht für den Spielleiterschirm', '<p>Hier entsteht eine A4-Seite mit den wichtigsten Werten der Gruppe. Welche Angaben darauf kommen, ist noch offen.</p>') +
+      karte('Gegnergenerator', window.Gegner.html(render));
   }
 
   // Was wegen einer niedrigeren Stufe gerade nicht zählt.
