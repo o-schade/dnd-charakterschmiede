@@ -402,3 +402,5 @@ fieldset.zufallbuecher small { flex-basis: 100%; }
 
 .blatt.original div.of.rwvorteil { padding: 0; font-size: .82cqw; font-weight: 700; color: #1b6b2a; white-space: nowrap; overflow: visible; }
 .chips.unterwahl { margin-top: .4rem; }
+table.speziesinfo { border-collapse: collapse; margin-bottom: .8rem; }
+table.speziesinfo th, table.speziesinfo td { text-align: left; vertical-align: top; padding: .2rem .8rem .2rem 0; }

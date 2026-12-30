@@ -34,12 +34,33 @@
       .filter(Boolean).map(w => w.toLowerCase());
   }
 
+  // Größenspannen aus dem Systemreferenzdokument 5.2.1 (cm), für die Nutzung ohne Buchdatei.
+  const SRD_GROESSEN = {
+    Drachenblütiger: 'Mittelgroß (150–210 cm)', Elf: 'Mittelgroß (150–180 cm)', Gnom: 'Klein (90–120 cm)', Goliath: 'Mittelgroß (210–240 cm)',
+    Halbling: 'Klein (60–90 cm)', Mensch: 'Mittelgroß (120–210 cm) oder klein (60–120 cm)', Ork: 'Mittelgroß (180–210 cm)',
+    Tiefling: 'Mittelgroß (120–210 cm) oder klein (90–120 cm)', Zwerg: 'Mittelgroß (120–150 cm)'
+  };
+  // Diese Spezies haben im Spielerhandbuch keine eigene Altersangabe und werden wie die meisten etwa 80 Jahre alt.
+  const WIE_MEISTE = ['Drachenblütiger', 'Goliath', 'Mensch', 'Ork', 'Tiefling'];
+  const merkmalsText = sp => DB.nachschlagen.find(e => e.titel.includes(sp.name.replace(/er$/, '')) && e.text.includes('Größe:'))?.text || '';
+
+  // Alles, was die Bücher über Körper und Alter einer Spezies sagen.
+  function speziesInfo(sp) {
+    const quelle = merkmalsText(sp);
+    const zeile = quelle.match(/Größe: ?([^\n]*)/)?.[1].replace(/ – lege die Größe.*$/, '') || SRD_GROESSEN[sp.name] || '';
+    const spannen = [...zeile.matchAll(/(mittelgroß|klein)\s*\((?:ca\. )?(\d+)–(\d+)\s*cm/gi)]
+      .map(m => ({ art: m[1].toLowerCase() === 'klein' ? 'Klein' : 'Mittelgroß', von: +m[2], bis: +m[3] }));
+    const text = DB.nachschlagen.find(e => e.kapitel === 'Herkunft' && e.titel === sp.name)?.text || '';
+    const alter = /[^.\n]*(?:Jahre alt|Lebensspanne von)[^.\n]*\./.exec(text)?.[0].trim() ||
+      (text && WIE_MEISTE.includes(sp.name) ? 'Etwa 80 Jahre, wie die meisten Spezies.' : '');
+    const typ = quelle.match(/Kreaturen(?:typ|art): ?([^\n]*)/)?.[1] || (SRD_GROESSEN[sp.name] ? 'Humanoide' : '');
+    return { typ, spannen, alter, text };
+  }
+
   function groesse(c, sp) {
     const klein = (c.spezies.groesse || sp.groessen[0]) === 'Klein';
-    const stamm = sp.name.replace(/er$/, '');
-    const quelle = DB.nachschlagen.find(e => e.titel.includes(stamm) && e.text.includes('Größe:'))?.text.match(/Größe:[^\n]*/)?.[0] || '';
-    const m = new RegExp((klein ? 'klein' : 'mittelgroß') + '\\s*\\((?:ca\\. )?(\\d+)–(\\d+)\\s*cm', 'i').exec(quelle);
-    const [von, bis] = m ? [+m[1], +m[2]] : klein ? [80, 120] : [150, 200];
+    const s = speziesInfo(sp).spannen.find(x => x.art === (klein ? 'Klein' : 'Mittelgroß'));
+    const [von, bis] = s ? [s.von, s.bis] : klein ? [80, 120] : [150, 200];
     // Werte aus der Mitte sind häufiger als die Ränder.
     const cm = Math.round(von + (bis - von) * (Math.random() + Math.random()) / 2);
     return (cm / 100).toFixed(2).replace('.', ',') + ' m';
@@ -77,5 +98,5 @@
     return { groesseText: groesse(c, sp), aussehen, geschichte };
   }
 
-  window.Beschreibung = { wuerfle };
+  window.Beschreibung = { wuerfle, speziesInfo };
 })();

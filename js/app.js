@@ -838,7 +838,22 @@
       <div class="zeile">${feld('Name', eingabe('name'))}${feld('Gesinnung', select('gesinnung', C.GESINNUNGEN))}</div>
       <div class="zeile">${feld('Alter', eingabe('alter'))}${feld('Körpergröße', eingabe('groesseText'))}${feld('Gewicht', eingabe('gewicht'))}${feld('Erfahrungspunkte', eingabe('ep'))}</div>
       ${feld('Aussehen', `<textarea data-bind="aussehen" id="f-aussehen" rows="4">${esc(c.aussehen)}</textarea>`)}
-      ${feld('Persönlichkeit und Hintergrundgeschichte', `<textarea data-bind="geschichte" id="f-geschichte" rows="8">${esc(c.geschichte)}</textarea>`)}`);
+      ${feld('Persönlichkeit und Hintergrundgeschichte', `<textarea data-bind="geschichte" id="f-geschichte" rows="8">${esc(c.geschichte)}</textarea>`)}`) + speziesKarte();
+  }
+
+  function speziesKarte() {
+    const sp = R.spezies(c);
+    if (!sp) return '';
+    const i = window.Beschreibung.speziesInfo(sp), m = cm => (cm / 100).toFixed(2).replace('.', ',') + ' m';
+    const zeilen = [
+      ['Kreaturentyp', i.typ],
+      ...i.spannen.map(s => [`Größe (${s.art.toLowerCase()})`, `${m(s.von)} bis ${m(s.bis)}, im Mittel etwa ${m((s.von + s.bis) / 2)}`]),
+      ['Lebenserwartung', i.alter],
+      ['Bewegungsrate', sp.tempo ? `${String(sp.tempo).replace('.', ',')} m` : ''],
+      ['Dunkelsicht', sp.dunkelsicht ? `${sp.dunkelsicht} m` : '']
+    ].filter(z => z[1]);
+    return karte(`Über deine Spezies: ${esc(sp.name)}`, `<table class="speziesinfo">${zeilen.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>
+      ${i.text ? md(i.text.replace(/\n+/g, '\n\n')) : '<p class="klein">Beschreibung und Lebenserwartung stehen in den Büchern und erscheinen, sobald die Buchdatei geladen ist.</p>'}`);
   }
 
   // ---------- Schritt: Stufenaufstieg ----------
