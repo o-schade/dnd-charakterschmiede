@@ -847,7 +847,7 @@
     const i = window.Beschreibung.speziesInfo(sp), m = cm => (cm / 100).toFixed(2).replace('.', ',') + ' m';
     const zeilen = [
       ['Kreaturentyp', i.typ],
-      ...i.spannen.map(s => [`Größe (${s.art.toLowerCase()})`, `${m(s.von)} bis ${m(s.bis)}, im Mittel etwa ${m((s.von + s.bis) / 2)}`]),
+      ...i.spannen.map(s => [`Größe (${s.art.toLowerCase()})`, `${m(s.von)} bis ${m(s.bis)}`]),
       ['Lebenserwartung', i.alter],
       ['Bewegungsrate', sp.tempo ? `${String(sp.tempo).replace('.', ',')} m` : ''],
       ['Dunkelsicht', sp.dunkelsicht ? `${sp.dunkelsicht} m` : '']

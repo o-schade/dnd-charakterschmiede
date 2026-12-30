@@ -52,7 +52,7 @@
       .map(m => ({ art: m[1].toLowerCase() === 'klein' ? 'Klein' : 'Mittelgroß', von: +m[2], bis: +m[3] }));
     const text = DB.nachschlagen.find(e => e.kapitel === 'Herkunft' && e.titel === sp.name)?.text || '';
     const alter = /[^.\n]*(?:Jahre alt|Lebensspanne von)[^.\n]*\./.exec(text)?.[0].trim() ||
-      (text && WIE_MEISTE.includes(sp.name) ? 'Etwa 80 Jahre, wie die meisten Spezies.' : '');
+      (text && WIE_MEISTE.includes(sp.name) ? DB.nachschlagen.find(e => e.titel === 'Charakterspezies')?.text.match(/[^.\n]*Jahre alt\./)?.[0].trim() || '' : '');
     const typ = quelle.match(/Kreaturen(?:typ|art): ?([^\n]*)/)?.[1] || (SRD_GROESSEN[sp.name] ? 'Humanoide' : '');
     return { typ, spannen, alter, text };
   }
