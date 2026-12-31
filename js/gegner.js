@@ -48,6 +48,10 @@
   const sichereGruppe = () => { try { localStorage.setItem('dnd.gegnerGruppe', JSON.stringify(gruppe)); } catch { /* Speicher voll oder gesperrt */ } };
   const anzahlVon = w => Math.min(GRUPPE_MAX, Math.max(1, zahl(w, 1)));
   const tpWert = x => Math.max(1, zahl(x.tp || tpSchnitt(x), 1));
+  // Schriftgröße der Ausdrucke in pt; leer = normal (9,5 pt).
+  const SCHRIFTEN = ['6', '6.5', '7', '7.5', '8', '8.5', '9', '', '10', '11', '12'];
+  let druckSchrift = '';
+  try { druckSchrift = localStorage.getItem('dnd.gegnerSchrift') || ''; } catch { /* gesperrt: normal */ }
   let auswuerfeln = false;
   try { auswuerfeln = localStorage.getItem('dnd.gegnerTpWurf') === '1'; } catch { /* gesperrt: Standardwerte */ }
   // Gewürfelte TP bleiben höchstens 30 % unter oder über dem Standardwert.
@@ -280,7 +284,7 @@
       <div class="zeile">${feld(`Monster direkt hinzufügen (${namen.length})`, '<input type="text" list="g-monster" id="grp-vorlage" placeholder="z. B. Goblin">', 'gsuche')}${feld('Anzahl', `<input type="number" min="1" max="${GRUPPE_MAX}" id="grp-neu-anzahl" value="1">`, 'schmal')}<button data-gact="grp-vorlage">Zur Gruppe</button></div>
       ${gruppe.length ? `<p>${haken('tpwurf', 'TP für jeden Gegner auswürfeln (höchstens 30 % über oder unter dem Standardwert)', auswuerfeln)}${auswuerfeln ? ' <button data-gact="grp-wuerfeln">TP neu würfeln</button>' : ''}</p>` : ''}
       ${zeilen}
-      ${gruppe.length ? '<p><button class="primaer" data-gact="grp-drucken">Gruppe drucken / als PDF</button> <button data-gact="grp-leeren">Gruppe leeren</button></p>' : ''}`;
+      ${gruppe.length ? `<div class="zeile">${feld('Schriftgröße im Ausdruck', `<select data-g="druckschrift" id="g-druckschrift">${SCHRIFTEN.map(v => opt(v, v ? v.replace('.', ',') + ' pt' : 'normal', druckSchrift)).join('')}</select>`, 'schmal')}<button class="primaer" data-gact="grp-drucken">Gruppe drucken / als PDF</button><button data-gact="grp-leeren">Gruppe leeren</button></div>` : ''}`;
   }
 
   // ---------- Zufallsbegegnung ----------
@@ -393,6 +397,11 @@
   const fertig = () => { sichere(); setTimeout(zeichnen, 0); };
   document.addEventListener('change', e => {
     const el = e.target, pfad = el.dataset.g;
+    if (pfad === 'druckschrift') {
+      druckSchrift = el.value;
+      try { localStorage.setItem('dnd.gegnerSchrift', druckSchrift); } catch { /* gesperrt */ }
+      return;
+    }
     if (pfad === 'tpwurf') {
       auswuerfeln = el.checked;
       try { localStorage.setItem('dnd.gegnerTpWurf', auswuerfeln ? '1' : ''); } catch { /* gesperrt */ }
@@ -500,7 +509,7 @@
     if (!ziel) return;
     const teile = [...ziel.children];
     blatt.classList.add('messen');
-    const mm = ziel.getBoundingClientRect().width / 190, hoechstens = 270 * mm, abstand = 6 * mm;
+    const mm = ziel.getBoundingClientRect().width / 190, hoechstens = 270 * mm, abstand = 4 * mm;
     const messe = (t, breite) => {
       const spalte = document.createElement('div');
       spalte.className = 'gspalte' + breite;
@@ -547,6 +556,22 @@
       spalte.appendChild(t);
       belegt += abstand + h;
     });
+    passeTpAn(blatt, mm);
+  }
+
+  // Fehlt den TP-Kästchen nur wenig Platz auf der letzten Seite, wird diese leicht verkleinert, statt sie umzubrechen.
+  function passeTpAn(blatt, mm) {
+    const tp = blatt.querySelector('.tpblatt'), seite = blatt.querySelector('.gseite:last-child');
+    if (!tp || !seite) return;
+    const teile = [...seite.querySelectorAll('.gruppenteil'), tp];
+    const vorher = teile.map(t => t.style.zoom);
+    blatt.classList.add('messen');
+    const hoehe = () => seite.getBoundingClientRect().height + tp.getBoundingClientRect().height;
+    const passt = () => hoehe() <= 273 * mm;
+    for (let f = .98; !passt() && f >= .9; f -= .02) teile.forEach((t, i) => { t.style.zoom = ((Number(vorher[i]) || 1) * f).toFixed(3); });
+    // Reicht auch das nicht, bleibt alles in der gewählten Größe.
+    if (!passt()) teile.forEach((t, i) => { t.style.zoom = vorher[i]; });
+    blatt.classList.remove('messen');
   }
 
   function drucke(inhalt) {
@@ -554,6 +579,7 @@
     const blatt = document.body.appendChild(document.createElement('div'));
     blatt.id = 'gegnerdruck';
     blatt.innerHTML = inhalt;
+    if (druckSchrift) blatt.style.setProperty('--gzoom', (Number(druckSchrift) / 9.5).toFixed(3));
     setzeSpalten(blatt);
     document.body.classList.add('druck-gegner');
     window.addEventListener('afterprint', () => { document.body.classList.remove('druck-gegner'); blatt.remove(); }, { once: true });
