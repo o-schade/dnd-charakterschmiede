@@ -269,7 +269,10 @@
     const zauberInhalt = zauber.filter(z => z.d).map((z, i, alle) => artikel(
           (z.d.stufe !== alle[i - 1]?.d.stufe ? `<h4 class="zgrad${i ? '' : ' erste'}">${z.d.stufe ? `${z.d.stufe}. Grad` : 'Zaubertricks'}</h4>` : '') +
           `<h5>${esc(z.name)} <small>${esc(z.d.kopf)}${stelle('z|' + z.name)}</small></h5><p><em>${esc(z.d.zeit)} · ${esc(z.d.reichweite)} · ${esc(z.d.komponenten)} · ${esc(z.d.dauer)}</em></p>`, md(z.d.text))).join('');
-    const regeln = verwiesen(regelInhalt + zauberInhalt);
+    const ausruestung = ausruestungsTexte(b.inv.items.map(i => i.name));
+    const ausruestungsInhalt = druck['mit-ausruestung'] ? ausruestung.map(([n, text], i) => artikel(
+      `${i ? '' : '<h4 class="zgrad">Ausrüstung</h4>'}<h5>${esc(n)} <small>Ausrüstung${stelle('g|' + n)}</small></h5>`, md(text))).join('') : '';
+    const regeln = verwiesen(regelInhalt + zauberInhalt + ausruestungsInhalt);
     const alleOffen = Object.values(offen).flat();
     const bogenBlaetter = original();
     return `<div class="werkzeug nichtdrucken">
@@ -279,6 +282,7 @@
         <button data-act="bogen-reset">Manuelle Änderungen zurücksetzen</button>
         <div class="druckzeile"><label><input type="checkbox" id="mit-anhang"${druck['mit-anhang'] ? ' checked' : ''}> Anhang mit Regeltexten drucken</label>
         ${engWahl('anhang', 'Regeltexte')}</div>
+        ${ausruestung.length ? `<div class="druckzeile"><label><input type="checkbox" id="ausr-druck" data-ausruestungstexte="1"${druck['mit-ausruestung'] ? ' checked' : ''}> Beschreibungen der Ausrüstung in den Regeltexten</label></div>` : ''}
         ${zauber.some(z => z.d) ? `<div class="druckzeile"><label><input type="checkbox" id="mit-zauber"${druck['mit-zauber'] ? ' checked' : ''}> Zauberbeschreibungen drucken</label>${engWahl('zauber', 'Zauberbeschreibungen')}</div>` : ''}
         ${regeln.length ? `<div class="druckzeile"><span>Regeln zu Aktionen drucken:</span>${regeln.map(n => `<label><input type="checkbox" data-aktionsregel="${n}"${gewollt(n) ? ' checked' : ''}> ${n}</label>`).join('')}</div>` : ''}
         ${b.zielsicher.length ? `<fieldset class="zielsicher"><legend>Zielsicherer Schlag als eigene Angriffszeile</legend>
@@ -299,7 +303,7 @@
     <div class="blatt anhang${eng('anhang')}" data-teil="anhang"${schrift('anhang')}>
       <h2>Anhang: Regeltexte <small>${esc(c.name)}</small></h2>
       <div class="spaltentext">
-        ${regelInhalt + aktionsArtikel(regeln)}
+        ${regelInhalt + ausruestungsInhalt + aktionsArtikel(regeln)}
       </div>
     </div>
     ${metaSeite}
@@ -317,8 +321,26 @@
   // Überschrift und erster Absatz bleiben zusammen; auch sonst wird kein Absatz über Spalten oder Seiten geteilt.
   const artikel = (kopf, text) => `<article>${/^<p>/.test(text) ? text.replace(/^<p>[\s\S]*?<\/p>/, p => `<div class="zusammen">${kopf}${p}</div>`) : kopf + text}</article>`;
   const absatz = p => p.split('\n').every(z => /^\|.*\|$/.test(z)) ? `<table class="rtab">${p.split('\n').map((z, i) => `<tr>${z.split('|').slice(1, -1).map(x => i ? `<td>${x.trim()}</td>` : `<th>${x.trim()}</th>`).join('')}</tr>`).join('')}</table>` : `<p>${p.replace(/\n/g, ' ')}</p>`;
+  // Beschreibungen zum Inventar; bei Ausrüstungspaketen auch zu jedem Gegenstand darin.
+  function ausruestungsTexte(namen) {
+    const alle = R.uniq(namen.flatMap(n => [n, ...R.paketGegenstaende(n)]));
+    const texte = new Map();
+    alle.forEach(n => {
+      let g = DB.gegenstandMap.get(n);
+      // Instrumente erklärt das Buch gemeinsam.
+      if (g && !g.text && g.typ === 'Instrument') g = DB.gegenstandMap.get('Musikinstrument');
+      // Werkzeugwerte stehen zeilenweise im Text und sollen so bleiben.
+      const text = (g?.text || '').trim().replace(/\n(?=(Attribut|Gewicht|Verwenden|Herstellen|Varianten):)/g, '\n\n');
+      if (text) texte.set(g.name, text);
+    });
+    return [...texte];
+  }
+  const ausruestungDruck = an => {
+    druck['mit-ausruestung'] = an;
+    localStorage.setItem('dnd.druck', JSON.stringify(druck));
+  };
   // Welche Anhänge gedruckt werden; bleibt beim Neuzeichnen erhalten.
-  const druck = { 'mit-anhang': true, 'mit-zauber': true, 'mit-tabelle': true, 'mit-ref': true, 'mit-meta': true, 'eng-meta': false, 'schrift-meta': '', 'eng-ref': false, 'schrift-ref': '', 'eng-anhang': false, 'eng-zauber': false, 'eng-tabelle': false, 'schrift-anhang': '', 'schrift-zauber': '', 'schrift-tabelle': '' };
+  const druck = { 'mit-ausruestung': true, 'mit-anhang': true, 'mit-zauber': true, 'mit-tabelle': true, 'mit-ref': true, 'mit-meta': true, 'eng-meta': false, 'schrift-meta': '', 'eng-ref': false, 'schrift-ref': '', 'eng-anhang': false, 'eng-zauber': false, 'eng-tabelle': false, 'schrift-anhang': '', 'schrift-zauber': '', 'schrift-tabelle': '' };
   try { Object.assign(druck, JSON.parse(localStorage.getItem('dnd.druck'))); } catch { /* kaputte Einstellung: Vorgaben behalten */ }
   // Je Anhang: Schriftgröße (leer = normal) und enge Abstände, damit ein knapper Überlauf noch auf die Seite davor passt.
   const eng = teil => druck['eng-' + teil] ? ' eng' : '';
@@ -398,5 +420,5 @@
     window.Vorschau.baue(wurzel);
   }
 
-  window.Bogen = { html, anpassen, aktionsregel, speziesMerkmale };
+  window.Bogen = { html, anpassen, aktionsregel, ausruestungDruck, speziesMerkmale };
 })();

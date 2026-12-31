@@ -840,6 +840,15 @@
     return m ? m[1].replace(/ und (?=[^,]+$)/, ', ').replace(/(^|, )(zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn) /g, (_, a, z) => `${a}${ZAHLWORT[z]} `) : '';
   }
 
+  // Die Gegenstände eines Pakets als Namen aus der Gegenstandsliste („10 Tagesrationen“ → „Rationen“).
+  function paketGegenstaende(name) {
+    const namen = new Map([...DB.gegenstandMap.keys()].map(n => [n.toLowerCase(), n]));
+    return paketInhalt(name).split(', ').filter(Boolean).map(teil => {
+      const wort = teil.replace(/^\d+ (Flaschen |Bögen )?/, '').replace('Tagesrationen', 'Rationen').replace('Karten- oder Schriftrollenbehälter', 'Behälter, Karten oder Schriftrollen').replace('feine Kleidung', 'Kleidung, fein').replace('Abdeckbare Laterne', 'Laterne, abdeckbar').toLowerCase();
+      return [wort, wort.replace(/n$/, ''), wort.replace(/en$/, ''), wort.replace(/e$/, '')].map(w => namen.get(w)).find(Boolean) || teil.replace(/^\d+ /, '');
+    });
+  }
+
   // Einschränkungen, die eine Rüstung oder ein Schild mit sich bringt, für den Vermerk am Gegenstand.
   function ruestungsHinweis(c, name) {
     const r = DB.gegenstandMap.get(name)?.ruestung;
@@ -850,7 +859,7 @@
       !geuebt && 'keine Übung: Nachteil bei STÄ/GES-Würfen, kein Zaubern'].filter(Boolean).join('; ');
   }
 
-  window.R = { trickSchaden, wuerfelHinweis, ruestungsHinweis, paketInhalt, BUENDEL, bezeichnung,
+  window.R = { trickSchaden, wuerfelHinweis, ruestungsHinweis, paketInhalt, paketGegenstaende, BUENDEL, bezeichnung,
     DB, buildDB, bereinigen, gaben, belegt, doppelte, wiederholbar, vergebeneTalente, doppelteTalente, herkunftstalente, talentOptionen, kanon, klasse, spezies, hintergrund, gesamtstufe, uebungsbonus, mod, vz, uniq, ASI_STUFEN, stilPlaetze, talentListe,
     attribute, boostErlaubt, fertigkeitsquellen, geuebteFertigkeiten, expertisePlaetze, werkzeuge, ruestungsuebungen, sprachen, inventar, geld, preis,
     startStufenGeld, trefferpunkte, zauberInfo, zauberliste, immerVorbereitet, merkmalZauber, plaetze, alleZauber, maxGrad, alleListen, merkmale, berechne,

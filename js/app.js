@@ -1345,6 +1345,7 @@
     }
     if (d.zufallbuch) { if (el.checked) ohneBuecher.delete(d.zufallbuch); else ohneBuecher.add(d.zufallbuch); sichern('dnd.zufallohne', [...ohneBuecher]); return; }
     if (d.aktionsregel) { window.Bogen.aktionsregel(d.aktionsregel, el.checked); render(); return; }
+    if (d.ausruestungstexte) { window.Bogen.ausruestungDruck(el.checked); render(); return; }
     if (d.aufstiegsdruck) {
       if (d.aufstiegsdruck === 'an') c.letzterAufstieg.an = el.checked; else c.letzterAufstieg.aus[d.aufstiegsdruck] = !el.checked;
       aendern(); return;
