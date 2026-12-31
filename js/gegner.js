@@ -252,14 +252,16 @@
     const zaehler = {}, gesamt = {};
     const name = e => e.x.name || 'Unbenannter Gegner';
     gruppe.forEach(e => { gesamt[name(e)] = (gesamt[name(e)] || 0) + e.anzahl; });
-    return gruppe.map(e => {
+    // Erst alle Wertekästen, dann die TP gesammelt auf eigener Seite.
+    const leisten = gruppe.flatMap(e => {
       const n = name(e);
-      const leisten = tpListe(e).map(tp => {
+      return tpListe(e).map(tp => {
         zaehler[n] = (zaehler[n] || 0) + 1;
         return tpLeiste(gesamt[n] > 1 ? `${n} ${zaehler[n]}` : n, tp);
       });
-      return `<section class="gruppenteil">${kasten({ ...e.x, breit: false })}${leisten.join('')}</section>`;
-    }).join('');
+    });
+    const kaesten = gruppe.map(e => `<section class="gruppenteil">${kasten({ ...e.x, breit: false })}</section>`);
+    return `<div class="gruppenblatt">${kaesten.join('')}</div><div class="tpblatt"><h2>Trefferpunkte</h2><div>${leisten.join('')}</div></div>`;
   }
   function gruppeHtml() {
     const vorher = JSON.stringify(gruppe);
@@ -493,7 +495,7 @@
     const blatt = document.body.appendChild(document.createElement('div'));
     blatt.id = 'gegnerdruck';
     // Mehrseitig braucht der Rand auf jeder Seite; die Regel verschwindet mit dem Blatt wieder.
-    blatt.innerHTML = alsGruppe ? `<style>@media print { @page { size: A4; margin: 10mm; } }</style><div class="gruppenblatt">${inhalt}</div>` : inhalt;
+    blatt.innerHTML = alsGruppe ? `<style>@media print { @page { size: A4; margin: 10mm; } }</style>${inhalt}` : inhalt;
     document.body.classList.add('druck-gegner');
     window.addEventListener('afterprint', () => { document.body.classList.remove('druck-gegner'); blatt.remove(); }, { once: true });
     window.print();
