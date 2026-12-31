@@ -175,7 +175,7 @@
       }).join('');
 
       // Spalten [links, Breite]: Unter „Aktion“ steht am meisten.
-      const zugSpalten = [[362, 268], [638, 158], [804, 128]];
+      const zugSpalten = [[362, 244], [612, 196], [814, 122]];
       const zeilenZahl = Math.max(...zuege.map((z, i) => z.text.split('\n').reduce((s, x) => s + Math.ceil(x.length / (zugSpalten[i][1] / 6)), 0)));
       const zugHoehe = Math.max(52, Math.min(24 + zeilenZahl * 15, 322 - hoehe - 110));
       const zugOben = 880 - hoehe - zugHoehe;
@@ -354,13 +354,27 @@
     const passend = muster => R.uniq(quellen.filter(q => muster.test(q.text)).map(q => q.name));
     // Schadenszaubertricks stehen schon bei den Angriffen.
     const zauber = muster => b.zauber.filter(z => muster.test(DB.zauberMap.get(z.name)?.zeit || '') && !angriffe.some(a => a.name === z.name)).map(z => z.name);
-    // Zweiter Angriff: zwei leichte Waffen (oder dieselbe zweimal).
-    const leicht = b.inv.items.reduce((s, i) => s + (DB.gegenstandMap.get(i.name)?.waffe?.eigenschaften.includes('Leicht') ? i.menge : 0), 0);
+    // Zweiter Angriff: zwei leichte Waffen (oder dieselbe zweimal) und keine Hand am Schild.
+    const leicht = b.inv.items.flatMap(i => {
+      const w = DB.gegenstandMap.get(i.name)?.waffe;
+      return w?.eigenschaften.includes('Leicht') ? Array(Math.min(2, i.menge)).fill({ name: i.name, w }) : [];
+    });
+    const seiten = x => +(/W(\d+)/.exec(x.w.schaden)?.[1] || 0);
+    const paar = b.aus.schild ? [] : leicht.sort((x, y) => seiten(y) - seiten(x)).slice(0, 2);
+    let zweiter = '';
+    if (paar.length === 2) {
+      const [x, y] = paar;
+      // Einkerben gilt nur, wenn die Meisterschaft dieser Waffe gewählt wurde.
+      const meister = c.klassen.flatMap(k => k.wahlen.meisterschaft || []);
+      const einkerben = paar.some(p => p.w.beherrschung === 'Einkerben' && meister.includes(p.name));
+      const zusatz = [b.talente.some(t => t.name === 'Zwei-Waffen-Kampf') ? '' : 'Schaden ohne Attributsbonus', einkerben ? 'Einkerben: ohne Bonusaktion' : ''].filter(Boolean).join('; ');
+      zweiter = `Wenn du mit ${x.name} angreifst: zweiter Angriff mit ${x.name === y.name ? `${y.name} Nr. 2` : y.name}${zusatz ? ` (${zusatz})` : ''}`;
+    }
     const text = teile => teile.filter(([, l]) => l.length).map(([titel, l]) => `${titel}: ${R.uniq(l).join(', ')}`).join('\n');
     return [
       { titel: 'Aktion', text: text([['Angriff', angriffe.map(a => a.name)], ['Zauber', zauber(/^Aktion/)], ['Merkmale', passend(/[Mm]agische[n]? Aktion|[Aa]ls (eine )?Verwenden-Aktion/)],
         ['Immer', ['Spurten', 'Rückzug', 'Ausweichen', 'Helfen', 'Verstecken']]]) },
-      { titel: 'Bonusaktion', text: text([['Angriff', leicht >= 2 ? ['zweite leichte Waffe'] : []], ['Zauber', zauber(/^Bonusaktion/)], ['Merkmale', passend(/Bonusaktion/)]]) },
+      { titel: 'Bonusaktion', text: text([['Angriff', zweiter ? [zweiter] : []], ['Zauber', zauber(/^Bonusaktion/)], ['Merkmale', passend(/Bonusaktion/)]]) },
       { titel: 'Reaktion', text: text([['Angriff', ['Gelegenheitsangriff']], ['Zauber', zauber(/^Reaktion/)], ['Merkmale', passend(/Reaktion (ausführen|wirken)|[Aa]ls Reaktion|mit einer Reaktion|deine Reaktion/)]]) }
     ];
   }
