@@ -438,4 +438,17 @@ details.gteil > summary { cursor: pointer; font-weight: 600; padding: .2rem 0; }
   body.druck-gegner .monsterkasten { margin: 0; border: 0; padding: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   body.druck-gegner .monsterkasten:not(.breit) { max-width: 90mm; }
   .monsterkasten p { break-inside: avoid; }
+  body.druck-gegner:has(.gruppenblatt) > #gegnerdruck { padding: 0; }
+  body.druck-gegner .gruppenblatt { columns: 2; column-gap: 8mm; }
+  body.druck-gegner .gruppenblatt .monsterkasten:not(.breit) { max-width: none; }
+  .gruppenteil { margin-bottom: 7mm; }
 }
+/* TP-Kästchen der Gegnergruppe */
+.tpleiste { break-inside: avoid; margin-top: 2.5mm; font: 9pt/1.2 "Gill Sans", "Gill Sans MT", "Segoe UI", sans-serif; color: #1a1a1a; }
+.tpleiste p { margin: 0 0 1mm; }
+.tpleiste > div { display: flex; flex-wrap: wrap; gap: .8mm 2.2mm; }
+.tpz { display: inline-grid; grid-template-columns: auto auto; column-gap: 1mm; justify-content: start; }
+.tpz small { grid-column: 1 / -1; justify-self: end; font-size: 5.5pt; color: #777; line-height: 1.1; }
+.tpf { display: flex; gap: .4mm; }
+.tpf i { width: 2.8mm; height: 2.8mm; border: .25mm solid #333; border-radius: .3mm; box-sizing: border-box; }
+.gzeile { align-items: flex-end; border-bottom: 1px solid var(--rand); padding-bottom: .5rem; margin-bottom: .5rem; }

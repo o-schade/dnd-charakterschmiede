@@ -18,7 +18,7 @@ Die Vorgaben kamen auf Deutsch im Chat, umgesetzt hat sie Claude:
 OCR-Fehler und Regelfehler sind möglich. Im Zweifel gilt das Buch.
 
 ## Was geht
-- Gegnergenerator im Spielleiter-Reiter: Wertekästen im Stil von 2024, frei zusammengestellt oder aus einer der 330 Monster-Vorlagen des SRD, zum Drucken
+- Gegnergenerator im Spielleiter-Reiter: Wertekästen im Stil von 2024, frei zusammengestellt oder aus einer der 330 Monster-Vorlagen des SRD, zum Drucken; mehrere Gegner lassen sich als Gruppe in einem Dokument (auch als PDF) drucken, mit TP-Kästchen zum Ankreuzen
 - 12 Klassen (Stufe 1–20, Klassenkombination), 9 Spezies, 4 Hintergründe und eigene Hintergründe nach Spielleiterhandbuch
 - Attributswerte: Standardsatz, auf der Seite würfeln, eigene Würfe eintragen, Punktkosten, freie Eingabe
 - Startausrüstung, eigenes 50-GM-Paket oder Gold, Einkaufen, Geld für höhere Startstufen

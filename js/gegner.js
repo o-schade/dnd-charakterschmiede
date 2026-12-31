@@ -41,6 +41,21 @@
     try { localStorage.setItem('dnd.gegner', JSON.stringify(liste)); localStorage.setItem('dnd.gegnerAktiv', g().id); } catch { /* Speicher voll oder gesperrt */ }
   };
 
+  // Gegnergruppe: eigenständige Kopien, damit der Generator danach für den nächsten Gegner frei ist.
+  const GRUPPE_MAX = 30;
+  let gruppe = [];
+  try { gruppe = (JSON.parse(localStorage.getItem('dnd.gegnerGruppe')) || []).map(e => ({ anzahl: e.anzahl, x: Object.assign(neu(), e.x) })); } catch { /* kaputter Speicher: leer beginnen */ }
+  const sichereGruppe = () => { try { localStorage.setItem('dnd.gegnerGruppe', JSON.stringify(gruppe)); } catch { /* Speicher voll oder gesperrt */ } };
+  const anzahlVon = w => Math.min(GRUPPE_MAX, Math.max(1, zahl(w, 1)));
+  const tpWert = x => Math.max(1, zahl(x.tp || tpSchnitt(x), 1));
+  function zurGruppe(x, anzahl) {
+    const gleich = y => JSON.stringify({ ...y, id: '' });
+    const da = gruppe.find(e => gleich(e.x) === gleich(x));
+    if (da) da.anzahl = anzahlVon(da.anzahl + anzahl);
+    else gruppe.push({ anzahl, x: JSON.parse(JSON.stringify(x)) });
+    sichereGruppe();
+  }
+
   // ---------- Berechnung ----------
   const pb = x => uebung(x.hg);
   // „extra“ hält Abweichungen fest, die einzelne SRD-Monster gegenüber der Grundrechnung haben.
@@ -194,6 +209,44 @@
     </article>`;
   }
 
+  // ---------- TP-Kästchen ----------
+  // Ein Kästchen je Trefferpunkt, in Fünfern und Zehnern; die Zahl unter jedem Zehner zählt mit.
+  function tpLeiste(name, tp) {
+    const zehner = [];
+    for (let start = 0; start < tp; start += 10) {
+      const n = Math.min(10, tp - start);
+      const fuenf = von => (n > von ? `<span class="tpf">${'<i></i>'.repeat(Math.min(5, n - von))}</span>` : '');
+      zehner.push(`<span class="tpz">${fuenf(0)}${fuenf(5)}<small>${start + n}</small></span>`);
+    }
+    return `<div class="tpleiste"><p><b>${esc(name)}</b> · ${tp} TP</p><div>${zehner.join('')}</div></div>`;
+  }
+  function gruppenBlatt() {
+    const zaehler = {}, gesamt = {};
+    const name = e => e.x.name || 'Unbenannter Gegner';
+    gruppe.forEach(e => { gesamt[name(e)] = (gesamt[name(e)] || 0) + e.anzahl; });
+    return gruppe.map(e => {
+      const n = name(e);
+      const leisten = Array.from({ length: e.anzahl }, () => {
+        zaehler[n] = (zaehler[n] || 0) + 1;
+        return tpLeiste(gesamt[n] > 1 ? `${n} ${zaehler[n]}` : n, tpWert(e.x));
+      });
+      return `<section class="gruppenteil">${kasten({ ...e.x, breit: false })}${leisten.join('')}</section>`;
+    }).join('');
+  }
+  function gruppeHtml() {
+    const namen = monster().map(m => m.name);
+    const zeilen = gruppe.map((e, i) => `<div class="zeile gzeile">
+        ${feld('Name', `<input type="text" data-grp="name" data-i="${i}" id="grp-name-${i}" value="${esc(e.x.name)}" placeholder="Unbenannter Gegner">`, 'gsuche')}
+        ${feld('Anzahl', `<input type="number" min="1" max="${GRUPPE_MAX}" data-grp="anzahl" data-i="${i}" id="grp-anzahl-${i}" value="${e.anzahl}">`, 'schmal')}
+        <span class="klein">HG ${esc(e.x.hg)} · ${tpWert(e.x)} TP</span><button data-gact="grp-weg" data-i="${i}">Entfernen</button></div>`).join('');
+    const koepfe = gruppe.reduce((n, e) => n + e.anzahl, 0);
+    return `<h4>Gegnergruppe${koepfe ? ` (${koepfe} Gegner)` : ''}</h4>
+      <p class="klein">Stelle mehrere Gegner zusammen und drucke ihre Wertekästen in einem Dokument, mit TP-Kästchen zum Ankreuzen für jeden einzelnen Gegner. Für eine PDF im Druckdialog „Als PDF speichern“ wählen.</p>
+      <div class="zeile">${feld(`Monster direkt hinzufügen (${namen.length})`, '<input type="text" list="g-monster" id="grp-vorlage" placeholder="z. B. Goblin">', 'gsuche')}${feld('Anzahl', `<input type="number" min="1" max="${GRUPPE_MAX}" id="grp-neu-anzahl" value="1">`, 'schmal')}<button data-gact="grp-vorlage">Zur Gruppe</button></div>
+      ${zeilen}
+      ${gruppe.length ? '<p><button class="primaer" data-gact="grp-drucken">Gruppe drucken / als PDF</button> <button data-gact="grp-leeren">Gruppe leeren</button></p>' : ''}`;
+  }
+
   // ---------- Bedienung ----------
   const opt = (v, l, w) => `<option value="${esc(v)}"${String(v) === String(w) ? ' selected' : ''}>${esc(l)}</option>`;
   const feld = (label, inhalt, klasse = '') => `<label class="feld ${klasse}"><span>${label}</span>${inhalt}</label>`;
@@ -264,14 +317,22 @@
         <div class="zeile">${feld('Weitere Sprachen oder Zusatz', ein('sprachenText', x.sprachenText), 'gsuche')}</div>
         <div class="zeile">${feld('Ausrüstung', ein('ausr', x.ausr), 'gsuche')}</div>`)}
       ${ABSCHNITTE.map(a => abschnitt(x, a)).join('')}
-      <div class="zeile"><button class="primaer" data-gact="drucken">Wertekasten drucken</button>${haken('breit', 'zweispaltig (für lange Wertekästen)', x.breit)}</div>
-      <div id="gegnervorschau">${kasten(x)}</div>`;
+      <div class="zeile"><button class="primaer" data-gact="drucken">Wertekasten drucken</button><button data-gact="grp-dazu">Diesen Gegner zur Gruppe</button>${haken('breit', 'zweispaltig (für lange Wertekästen)', x.breit)}</div>
+      <div id="gegnervorschau">${kasten(x)}</div>
+      <div id="gegnergruppe">${gruppeHtml()}</div>`;
   }
 
   // ---------- Ereignisse ----------
   const fertig = () => { sichere(); setTimeout(zeichnen, 0); };
   document.addEventListener('change', e => {
     const el = e.target, pfad = el.dataset.g;
+    if (el.dataset.grp) {
+      const eintrag = gruppe[+el.dataset.i];
+      if (el.dataset.grp === 'anzahl') eintrag.anzahl = anzahlVon(el.value);
+      // Texte der Vorlage nennen weiter den richtigen Namen (siehe eintragText).
+      else eintrag.x.name = el.value.trim();
+      sichereGruppe(); setTimeout(zeichnen, 0); return;
+    }
     if (!pfad) return;
     const x = g(), wert = el.type === 'checkbox' ? el.checked : el.value;
     if (pfad === 'aktiv') aktiv = wert;
@@ -326,15 +387,27 @@
     else if (gact === 'leer') x[s].push({ n: 'Neu', t: '' });
     else if (gact === 'weg') x[s].splice(+i, 1);
     else if (gact === 'hoch') { if (+i > 0) x[s].splice(+i - 1, 0, ...x[s].splice(+i, 1)); }
-    else if (gact === 'drucken') { drucke(x); return; }
+    else if (gact === 'drucken') { drucke(kasten(x)); return; }
+    else if (gact === 'grp-dazu') zurGruppe(x, 1);
+    else if (gact === 'grp-vorlage') {
+      const m = monster().find(y => y.name.toLowerCase() === wertVon('grp-vorlage').toLowerCase());
+      if (!m) { alert('Bitte ein Monster aus der Vorschlagsliste wählen.'); return; }
+      zurGruppe(ausVorlage(m), anzahlVon(wertVon('grp-neu-anzahl')));
+      document.getElementById('grp-vorlage').value = '';
+    } else if (gact === 'grp-weg') { gruppe.splice(+i, 1); sichereGruppe(); }
+    else if (gact === 'grp-leeren') {
+      if (!confirm('Die ganze Gegnergruppe leeren?')) return;
+      gruppe = []; sichereGruppe();
+    } else if (gact === 'grp-drucken') { drucke(gruppenBlatt(), true); return; }
     fertig();
   });
 
-  function drucke(x) {
+  function drucke(inhalt, alsGruppe) {
     document.getElementById('gegnerdruck')?.remove();
     const blatt = document.body.appendChild(document.createElement('div'));
     blatt.id = 'gegnerdruck';
-    blatt.innerHTML = kasten(x);
+    // Mehrseitig braucht der Rand auf jeder Seite; die Regel verschwindet mit dem Blatt wieder.
+    blatt.innerHTML = alsGruppe ? `<style>@media print { @page { size: A4; margin: 10mm; } }</style><div class="gruppenblatt">${inhalt}</div>` : inhalt;
     document.body.classList.add('druck-gegner');
     window.addEventListener('afterprint', () => { document.body.classList.remove('druck-gegner'); blatt.remove(); }, { once: true });
     window.print();
