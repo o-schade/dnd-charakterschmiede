@@ -159,6 +159,9 @@
       const mitte = Math.ceil(merkZeilen.length / 2);
       const ueb = b.uebungen;
 
+      // Kampfübersicht: was in einem Zug Aktion, Bonusaktion oder Reaktion kostet.
+      const zuege = kampfUebersicht(c, b, sp, merkmale, alleAngriffe);
+
       // Verbrauchbares zum Abhaken unten im Kasten „Klassenmerkmale“, zweispaltig.
       const reihen = Math.ceil(vorraete.length / 2), hoehe = reihen ? reihen * 20 + 20 : 0;
       const RAST = { K: 'KR', L: 'LR', k: 'KR 1 / LR' };
@@ -169,6 +172,17 @@
           ? Array.from({ length: v.max }, (_, n) => `<input type="checkbox" class="resbox" data-bogen="${esc(key + '-' + n)}" aria-label="${esc(v.name)} verbraucht ${n + 1}"${wert(`${key}-${n}`, false) ? ' checked' : ''}>`).join('')
           : `<span class="reszahl">${[-1, 0, 1].map(d => d ? schritt(d, d < 0 ? 'Eins weniger' : 'Eins mehr') : `<input class="of mitte munzahl${geaendert(key)}" data-bogen="${esc(key)}" aria-label="${esc(v.name)}: übrig" data-voll="${v.max}" value="${esc(wert(key, ''))}">`).join('')}/ ${v.max}</span>`;
         return `<div class="reszeile" style="${ort(x, y, 279, 19)}"><span class="resname">${esc(v.name)}${v.w ? ` (${esc(v.w)})` : ''} <small>${RAST[v.rast]}</small></span>${stand}</div>`;
+      }).join('');
+
+      // Spalten [links, Breite]: Unter „Aktion“ steht am meisten.
+      const zugSpalten = [[362, 268], [638, 158], [804, 128]];
+      const zeilenZahl = Math.max(...zuege.map((z, i) => z.text.split('\n').reduce((s, x) => s + Math.ceil(x.length / (zugSpalten[i][1] / 6)), 0)));
+      const zugHoehe = Math.max(52, Math.min(24 + zeilenZahl * 15, 322 - hoehe - 110));
+      const zugOben = 880 - hoehe - zugHoehe;
+      // Weißer Grund, damit die Mittellinie des Kastens nicht durch die Spalten läuft.
+      const zugFelder = `<div class="of zuggrund" style="${ort(358, zugOben, 578, zugHoehe)}"></div>` + zuege.map((z, i) => {
+        const [x, w] = zugSpalten[i];
+        return `<div class="of restitel" style="${ort(x, zugOben, w, 16)}">${z.titel}</div>` + t('zug-' + i, z.text, x, zugOben + 18, w, zugHoehe - 20, 'klein');
       }).join('');
 
       const seite1 = seite(0,
@@ -186,7 +200,7 @@
         [['leicht', 99], ['mittel', 149], ['schwer', 232], ['schild', 288]].map(([art, x]) => k('rv-' + art, ueb.ruestung.includes(art), x, 1033, 'Vertrautheit ' + art)).join('') +
         t('uebwaffen', ueb.waffen.map(x => waffUeb[x]).join(', '), 24, 1063, 308, 74) + t('uebwerkzeug', b.werkzeuge.join(', '), 24, 1157, 308, 38) +
         angriffFelder +
-        t('merkmale', merkZeilen.slice(0, mitte).join('\n'), 362, 558, 280, 322 - hoehe) + t('merkmale2', merkZeilen.slice(mitte).join('\n'), 653, 558, 280, 322 - hoehe) + vorratFelder +
+        t('merkmale', merkZeilen.slice(0, mitte).join('\n'), 362, 558, 280, 318 - hoehe - zugHoehe) + t('merkmale2', merkZeilen.slice(mitte).join('\n'), 653, 558, 280, 318 - hoehe - zugHoehe) + zugFelder + vorratFelder +
         t('spmerkmale', spMerkmale, 361, 940, 265, 268) + t('talente', talente, 655, 940, 278, 184) +
         // Unteres Drittel des Talente-Kastens: abgegrenzt für Resistenzen und Ähnliches.
         `<div class="of restitel" style="${ort(655, 1128, 278, 16)}">Resistenzen &amp; Anfälligkeiten</div>` + t('widerstand', window.Anhang.widerstaende(c, b), 655, 1146, 278, 62));
@@ -321,6 +335,36 @@
   // Überschrift und erster Absatz bleiben zusammen; auch sonst wird kein Absatz über Spalten oder Seiten geteilt.
   const artikel = (kopf, text) => `<article>${/^<p>/.test(text) ? text.replace(/^<p>[\s\S]*?<\/p>/, p => `<div class="zusammen">${kopf}${p}</div>`) : kopf + text}</article>`;
   const absatz = p => p.split('\n').every(z => /^\|.*\|$/.test(z)) ? `<table class="rtab">${p.split('\n').map((z, i) => `<tr>${z.split('|').slice(1, -1).map(x => i ? `<td>${x.trim()}</td>` : `<th>${x.trim()}</th>`).join('')}</tr>`).join('')}</table>` : `<p>${p.replace(/\n/g, ' ')}</p>`;
+  // Die drei Spalten der Kampfübersicht. Zauber folgen ihrem Zeitaufwand, Merkmale und Talente ihrem Wortlaut.
+  function kampfUebersicht(c, b, sp, merkmale, angriffe) {
+    const waffenlosOhne = b.angriffe.some(a => /ohne Kampfkünste/.test(a.notiz));
+    const gewaehlt = c.klassen.flatMap(k => {
+      const u = R.unterklasseVon(k);
+      const liste = u?.auswahl?.optionen || [];
+      return [...(k.wahlen[u?.auswahl?.key] || []).map(n => liste.find(o => o.name === n)),
+        ...(k.wahlen.anrufungen || []).map(n => window.CORE.ANRUFUNGEN.find(o => o.name === n))].filter(Boolean);
+    });
+    const sopt = sp?.optionen?.find(o => o.name === c.spezies.option);
+    const quellen = [...merkmale, ...(sp?.merkmale || []).filter(m => (m.ab || 1) <= b.stufe), ...(sopt ? [sopt] : []), ...gewaehlt,
+      ...b.talente.map(x => ({ name: x.name, text: DB.talentMap.get(x.name)?.text }))]
+      .filter(q => !(waffenlosOhne && q.name === 'Kampfkünste'))
+      .map(q => ({ name: q.name, text: String(q.text || '').replace(/\*/g, '').replace(/\s+/g, ' ')
+        // Einschränkungen („keine Bonusaktion“) und allgemeine Aufzählungen sind keine eigene Möglichkeit.
+        .replace(/keine (Aktion oder )?Bonusaktion|eine Aktion ausführen(,| oder) eine Bonusaktion ausführen|Aktion, Bonusaktion oder Reaktion/g, '') }));
+    const passend = muster => R.uniq(quellen.filter(q => muster.test(q.text)).map(q => q.name));
+    // Schadenszaubertricks stehen schon bei den Angriffen.
+    const zauber = muster => b.zauber.filter(z => muster.test(DB.zauberMap.get(z.name)?.zeit || '') && !angriffe.some(a => a.name === z.name)).map(z => z.name);
+    // Zweiter Angriff: zwei leichte Waffen (oder dieselbe zweimal).
+    const leicht = b.inv.items.reduce((s, i) => s + (DB.gegenstandMap.get(i.name)?.waffe?.eigenschaften.includes('Leicht') ? i.menge : 0), 0);
+    const text = teile => teile.filter(([, l]) => l.length).map(([titel, l]) => `${titel}: ${R.uniq(l).join(', ')}`).join('\n');
+    return [
+      { titel: 'Aktion', text: text([['Angriff', angriffe.map(a => a.name)], ['Zauber', zauber(/^Aktion/)], ['Merkmale', passend(/[Mm]agische[n]? Aktion|[Aa]ls (eine )?Verwenden-Aktion/)],
+        ['Immer', ['Spurten', 'Rückzug', 'Ausweichen', 'Helfen', 'Verstecken']]]) },
+      { titel: 'Bonusaktion', text: text([['Angriff', leicht >= 2 ? ['zweite leichte Waffe'] : []], ['Zauber', zauber(/^Bonusaktion/)], ['Merkmale', passend(/Bonusaktion/)]]) },
+      { titel: 'Reaktion', text: text([['Angriff', ['Gelegenheitsangriff']], ['Zauber', zauber(/^Reaktion/)], ['Merkmale', passend(/Reaktion (ausführen|wirken)|[Aa]ls Reaktion|mit einer Reaktion|deine Reaktion/)]]) }
+    ];
+  }
+
   // Beschreibungen zum Inventar; bei Ausrüstungspaketen auch zu jedem Gegenstand darin.
   function ausruestungsTexte(namen) {
     const alle = R.uniq(namen.flatMap(n => [n, ...R.paketGegenstaende(n)]));

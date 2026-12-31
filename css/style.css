@@ -320,6 +320,7 @@ table.aufstieg { border-collapse: collapse; } table.aufstieg th { text-align: le
 
 /* Ressourcen auf dem Bogen */
 .blatt.original .restitel { border-top: 1px solid #999; font: 700 1.2cqw/1.4 inherit; font-size: 1.2cqw; font-weight: 700; }
+.blatt.original .zuggrund { background: #fff !important; }
 .blatt.original .restitel small { font-weight: 400; font-size: .9cqw; }
 .blatt.original .reszeile { position: absolute; display: flex; align-items: center; gap: .3cqw; font-size: 1.1cqw; line-height: 1; white-space: nowrap; }
 .blatt.original .resname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
