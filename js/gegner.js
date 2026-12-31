@@ -255,7 +255,7 @@
     const zaehler = {}, gesamt = {};
     const name = e => e.x.name || 'Unbenannter Gegner';
     gruppe.forEach(e => { gesamt[name(e)] = (gesamt[name(e)] || 0) + e.anzahl; });
-    // Erst alle Wertekästen, dann die TP gesammelt auf eigener Seite.
+    // Erst alle Wertekästen, dann die TP gesammelt darunter; sie füllen den freien Platz und laufen auf der nächsten Seite weiter.
     const leisten = gruppe.flatMap(e => {
       const n = name(e);
       return tpListe(e).map(tp => {

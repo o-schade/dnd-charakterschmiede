@@ -443,8 +443,8 @@ details.gteil > summary { cursor: pointer; font-weight: 600; padding: .2rem 0; }
   body.druck-gegner .gruppenblatt { columns: 2; column-gap: 8mm; }
   body.druck-gegner .gruppenblatt .monsterkasten:not(.breit) { max-width: none; }
   .gruppenteil { margin-bottom: 7mm; }
-  body.druck-gegner .tpblatt { break-before: page; page-break-before: always; }
-  body.druck-gegner .tpblatt h2 { margin: 0 0 3mm; font: 700 14pt "Gill Sans", "Gill Sans MT", "Segoe UI", sans-serif; color: #1a1a1a; }
+  body.druck-gegner .tpblatt { border-top: .3mm solid #999; padding-top: 3mm; }
+  body.druck-gegner .tpblatt h2 { break-after: avoid; margin: 0 0 3mm; font: 700 14pt "Gill Sans", "Gill Sans MT", "Segoe UI", sans-serif; color: #1a1a1a; }
   body.druck-gegner .tpblatt > div { columns: 2; column-gap: 8mm; }
   body.druck-gegner .tpblatt .tpleiste { margin: 0 0 4mm; }
 }
