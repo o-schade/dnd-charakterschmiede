@@ -489,16 +489,15 @@
     else if (gact === 'grp-leeren') {
       if (!confirm('Die ganze Gegnergruppe leeren?')) return;
       gruppe = []; sichereGruppe();
-    } else if (gact === 'grp-drucken') { drucke(gruppenBlatt(), true); return; }
+    } else if (gact === 'grp-drucken') { drucke(gruppenBlatt()); return; }
     fertig();
   });
 
-  function drucke(inhalt, alsGruppe) {
+  function drucke(inhalt) {
     document.getElementById('gegnerdruck')?.remove();
     const blatt = document.body.appendChild(document.createElement('div'));
     blatt.id = 'gegnerdruck';
-    // Mehrseitig braucht der Rand auf jeder Seite; die Regel verschwindet mit dem Blatt wieder.
-    blatt.innerHTML = alsGruppe ? `<style>@media print { @page { size: A4; margin: 10mm; } }</style>${inhalt}` : inhalt;
+    blatt.innerHTML = inhalt;
     document.body.classList.add('druck-gegner');
     window.addEventListener('afterprint', () => { document.body.classList.remove('druck-gegner'); blatt.remove(); }, { once: true });
     window.print();

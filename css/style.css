@@ -435,11 +435,11 @@ details.gteil > summary { cursor: pointer; font-weight: 600; padding: .2rem 0; }
 #gegnerdruck { display: none; }
 @media print {
   body.druck-gegner > * { display: none !important; }
-  body.druck-gegner > #gegnerdruck { display: block !important; padding: 10mm; background: #fff; }
+  /* Seitenrand 0 (ohne Platz für Datum und Adresse des Browsers); den Abstand wiederholt jede Seite selbst. */
+  body.druck-gegner > #gegnerdruck { display: block !important; padding: 10mm; background: #fff; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   body.druck-gegner .monsterkasten { margin: 0; border: 0; padding: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   body.druck-gegner .monsterkasten:not(.breit) { max-width: 90mm; }
   .monsterkasten p { break-inside: avoid; }
-  body.druck-gegner:has(.gruppenblatt) > #gegnerdruck { padding: 0; }
   body.druck-gegner .gruppenblatt { columns: 2; column-gap: 8mm; }
   body.druck-gegner .gruppenblatt .monsterkasten:not(.breit) { max-width: none; }
   .gruppenteil { margin-bottom: 7mm; }
