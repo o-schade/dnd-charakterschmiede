@@ -417,6 +417,7 @@ details.gteil > summary { cursor: pointer; font-weight: 600; padding: .2rem 0; }
 .monsterkasten { --mk-rot: #7c1f1b; max-width: 26rem; margin: 1rem auto 0; padding: 1rem 1.1rem; background: #fff; color: #1a1a1a; border: 1px solid #c9c9c9; border-radius: 4px; font: 9.5pt/1.35 Optima, Candara, "Gill Sans", "Gill Sans MT", "Segoe UI", sans-serif; overflow-wrap: break-word; }
 .monsterkasten.breit { max-width: 100%; column-count: 2; column-gap: 1.4rem; }
 .monsterkasten h3 { margin: 0; padding: .15rem .3rem; background: #d9d9d9; color: var(--mk-rot); font: 700 15pt/1.2 "Gill Sans", "Gill Sans MT", Optima, Candara, "Segoe UI", sans-serif; border-bottom: 1px solid #888; }
+.monsterkasten h3 .mk-seite { float: right; font-size: 8pt; font-weight: 400; color: #555; line-height: 18pt; white-space: nowrap; }
 .monsterkasten p { margin: 0 0 .4em; }
 .monsterkasten .mk-typ { font-style: italic; color: #666; margin: .1rem 0 .5rem; }
 .monsterkasten .mk-z { margin: 0; }

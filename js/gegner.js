@@ -134,6 +134,7 @@
   // ---------- Vorlage aus dem SRD ----------
   function ausVorlage(m) {
     const x = neu(), uebungsbonus = uebung(m.hg.split(' ')[0]);
+    if (m.seite) x.seite = m.seite;
     x.name = m.name; x.hg = m.hg.split(' ')[0]; x.hgText = m.hg;
     const t = /^(.*), ([^,]+)$/.exec(m.typ) || [m.typ, m.typ, 'neutral'], vorne = t[1];
     x.gesinnung = t[2];
@@ -202,6 +203,8 @@
   // ---------- Wertekasten ----------
   const absaetze = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').split(/\n+/).filter(Boolean);
   function kasten(x) {
+    // Seite im Monsterhandbuch (aus der Buchdatei); der Namensvergleich deckt früher gespeicherte Gegner ab.
+    const seite = x.seite || monster().find(m => m.name === x.name)?.seite;
     const zeile = (k, v) => (v ? `<p class="mk-z"><b>${k}</b> ${esc(v)}</p>` : '');
     const ini = initiative(x);
     const bew = BEWEGUNG.filter(([id]) => x.bew[id]).map(([id, n]) => `${id === 'gehen' ? '' : n + ' '}${x.bew[id]} m${id === 'fliegen' && x.schweben ? ' (schwebt)' : ''}`).join(', ');
@@ -219,7 +222,7 @@
       return `<p><b><i>${esc(e.n || 'Ohne Namen')}:</i></b> ${text}</p>${weitere.map(w => `<p class="mk-zusatz">${w}</p>`).join('')}`;
     };
     return `<article class="monsterkasten${x.breit ? ' breit' : ''}">
-      <h3>${esc(x.name || 'Unbenannter Gegner')}</h3>
+      <h3>${esc(x.name || 'Unbenannter Gegner')}${seite ? ` <small class="mk-seite">MM S. ${esc(seite)}</small>` : ''}</h3>
       <p class="mk-typ">${esc(typZeile(x))}</p>
       <div class="mk-kopf"><p class="mk-z"><b>RK</b> ${esc(x.rk)}${x.rkNotiz ? ` (${esc(x.rkNotiz)})` : ''}</p><p class="mk-z"><b>Initiative</b> ${vz(ini)} (${10 + ini})</p></div>
       <p class="mk-z"><b>TP</b> ${esc(x.tp || tpSchnitt(x))} (${tpFormel(x)})</p>
