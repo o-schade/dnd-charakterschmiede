@@ -453,8 +453,8 @@ details.gteil > summary { cursor: pointer; font-weight: 600; padding: .2rem 0; }
 #gegnerdruck .monsterkasten, #gegnerdruck .tpblatt > * { zoom: var(--gzoom, 1); }
 #gegnerdruck .tpblatt { display: flow-root; break-inside: avoid; border-top: .3mm solid #999; padding-top: 2mm; width: 190mm; }
 #gegnerdruck .tpblatt h2 { break-after: avoid; margin: 0 0 1.5mm; font: 700 12pt/1.2 "Gill Sans", "Gill Sans MT", "Segoe UI", sans-serif; color: #1a1a1a; }
-#gegnerdruck .tpblatt > div { display: flex; flex-wrap: wrap; gap: 1.5mm 6mm; }
-#gegnerdruck .tpblatt .tpleiste { margin: 0; max-width: 100%; }
+#gegnerdruck .tpblatt > div { columns: 2; column-gap: 8mm; }
+#gegnerdruck .tpblatt .tpleiste { margin: 0 0 1.2mm; }
 /* TP-Kästchen der Gegnergruppe */
 .tpleiste { break-inside: avoid; margin-top: 2.5mm; font: 9pt/1.2 "Gill Sans", "Gill Sans MT", "Segoe UI", sans-serif; color: #1a1a1a; }
 .tpleiste p { margin: 0 0 .3mm; }
