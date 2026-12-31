@@ -44,10 +44,27 @@
   // Gegnergruppe: eigenständige Kopien, damit der Generator danach für den nächsten Gegner frei ist.
   const GRUPPE_MAX = 30;
   let gruppe = [];
-  try { gruppe = (JSON.parse(localStorage.getItem('dnd.gegnerGruppe')) || []).map(e => ({ anzahl: e.anzahl, x: Object.assign(neu(), e.x) })); } catch { /* kaputter Speicher: leer beginnen */ }
+  try { gruppe = (JSON.parse(localStorage.getItem('dnd.gegnerGruppe')) || []).map(e => ({ anzahl: e.anzahl, wuerfe: e.wuerfe, x: Object.assign(neu(), e.x) })); } catch { /* kaputter Speicher: leer beginnen */ }
   const sichereGruppe = () => { try { localStorage.setItem('dnd.gegnerGruppe', JSON.stringify(gruppe)); } catch { /* Speicher voll oder gesperrt */ } };
   const anzahlVon = w => Math.min(GRUPPE_MAX, Math.max(1, zahl(w, 1)));
   const tpWert = x => Math.max(1, zahl(x.tp || tpSchnitt(x), 1));
+  let auswuerfeln = false;
+  try { auswuerfeln = localStorage.getItem('dnd.gegnerTpWurf') === '1'; } catch { /* gesperrt: Standardwerte */ }
+  // Würfelt die Trefferwürfel des Monsters; selbst festgelegte TP bleiben, wie sie sind.
+  function wuerfleTp(x) {
+    const f = !x.tpFest && /(\d+)W(\d+)\s*(?:([+−–-])\s*(\d+))?/.exec(x.tpf || tpFormel(x));
+    if (!f) return tpWert(x);
+    let summe = f[4] ? (f[3] === '+' ? +f[4] : -f[4]) : 0;
+    for (let i = 0; i < +f[1]; i++) summe += 1 + Math.floor(Math.random() * +f[2]);
+    return Math.max(1, summe);
+  }
+  // Jeder Gegner behält seinen Wurf, auch wenn die Anzahl geändert wird.
+  function tpListe(e) {
+    if (!auswuerfeln) return Array(e.anzahl).fill(tpWert(e.x));
+    e.wuerfe ||= [];
+    while (e.wuerfe.length < e.anzahl) e.wuerfe.push(wuerfleTp(e.x));
+    return e.wuerfe.slice(0, e.anzahl);
+  }
   function zurGruppe(x, anzahl) {
     const gleich = y => JSON.stringify({ ...y, id: '' });
     const da = gruppe.find(e => gleich(e.x) === gleich(x));
@@ -126,6 +143,7 @@
     x.tpAnzahl = zahl(m.tpf, 1);
     x.extra.tp = zahl(/W\d+\s*([+−–-]\s*\d+)/.exec(m.tpf)?.[1].replace(/\s/g, '') || 0) - tpBonus(x);
     if (tpSchnitt(x) !== m.tp) x.tp = String(m.tp);
+    x.tpf = m.tpf;
     x.bew = {};
     for (const teil of m.bew.split(/, (?=\p{Lu})/u)) {
       const b = /^(?:(\p{L}+) )?([\d,]+) m(.*)$/u.exec(teil);
@@ -226,25 +244,58 @@
     gruppe.forEach(e => { gesamt[name(e)] = (gesamt[name(e)] || 0) + e.anzahl; });
     return gruppe.map(e => {
       const n = name(e);
-      const leisten = Array.from({ length: e.anzahl }, () => {
+      const leisten = tpListe(e).map(tp => {
         zaehler[n] = (zaehler[n] || 0) + 1;
-        return tpLeiste(gesamt[n] > 1 ? `${n} ${zaehler[n]}` : n, tpWert(e.x));
+        return tpLeiste(gesamt[n] > 1 ? `${n} ${zaehler[n]}` : n, tp);
       });
       return `<section class="gruppenteil">${kasten({ ...e.x, breit: false })}${leisten.join('')}</section>`;
     }).join('');
   }
   function gruppeHtml() {
+    const vorher = JSON.stringify(gruppe);
     const namen = monster().map(m => m.name);
     const zeilen = gruppe.map((e, i) => `<div class="zeile gzeile">
         ${feld('Name', `<input type="text" data-grp="name" data-i="${i}" id="grp-name-${i}" value="${esc(e.x.name)}" placeholder="Unbenannter Gegner">`, 'gsuche')}
         ${feld('Anzahl', `<input type="number" min="1" max="${GRUPPE_MAX}" data-grp="anzahl" data-i="${i}" id="grp-anzahl-${i}" value="${e.anzahl}">`, 'schmal')}
-        <span class="klein">HG ${esc(e.x.hg)} · ${tpWert(e.x)} TP</span><button data-gact="grp-weg" data-i="${i}">Entfernen</button></div>`).join('');
+        <span class="klein">HG ${esc(e.x.hg)} · ${auswuerfeln ? 'TP ' + tpListe(e).join(', ') : tpWert(e.x) + ' TP'}</span><button data-gact="grp-weg" data-i="${i}">Entfernen</button></div>`).join('');
     const koepfe = gruppe.reduce((n, e) => n + e.anzahl, 0);
+    if (JSON.stringify(gruppe) !== vorher) sichereGruppe();
     return `<h4>Gegnergruppe${koepfe ? ` (${koepfe} Gegner)` : ''}</h4>
       <p class="klein">Stelle mehrere Gegner zusammen und drucke ihre Wertekästen in einem Dokument, mit TP-Kästchen zum Ankreuzen für jeden einzelnen Gegner. Für eine PDF im Druckdialog „Als PDF speichern“ wählen.</p>
       <div class="zeile">${feld(`Monster direkt hinzufügen (${namen.length})`, '<input type="text" list="g-monster" id="grp-vorlage" placeholder="z. B. Goblin">', 'gsuche')}${feld('Anzahl', `<input type="number" min="1" max="${GRUPPE_MAX}" id="grp-neu-anzahl" value="1">`, 'schmal')}<button data-gact="grp-vorlage">Zur Gruppe</button></div>
+      ${gruppe.length ? `<p>${haken('tpwurf', 'TP für jeden Gegner auswürfeln (statt Standardwert)', auswuerfeln)}${auswuerfeln ? ' <button data-gact="grp-wuerfeln">TP neu würfeln</button>' : ''}</p>` : ''}
       ${zeilen}
       ${gruppe.length ? '<p><button class="primaer" data-gact="grp-drucken">Gruppe drucken / als PDF</button> <button data-gact="grp-leeren">Gruppe leeren</button></p>' : ''}`;
+  }
+
+  // ---------- Zufallsbegegnung ----------
+  let party = [], fund = null, zuletzt = '';
+  let zk = { quelle: 'party', stufen: [1, 1, 1, 1], grad: 1, ort: '' };
+  try { zk = Object.assign(zk, JSON.parse(localStorage.getItem('dnd.zufallskampf'))); } catch { /* kaputter Speicher: Vorgaben */ }
+  const sichereZk = () => { try { localStorage.setItem('dnd.zufallskampf', JSON.stringify(zk)); } catch { /* Speicher voll oder gesperrt */ } };
+  const ausParty = () => zk.quelle === 'party' && party.length > 0;
+  const stufenJetzt = () => (ausParty() ? party.map(p => p.stufe) : zk.stufen);
+  const STUFEN = Array.from({ length: 20 }, (_, i) => i + 1);
+
+  function zufallHtml() {
+    const Kampf = window.Kampf;
+    const wer = ausParty()
+      ? `<p class="klein">${party.map(p => `${esc(p.name)} (Stufe ${p.stufe})`).join(', ')}</p>`
+      : `<div class="zeile">${feld('Anzahl Charaktere', `<select data-zk="anzahl" id="zk-anzahl">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => opt(n, n, zk.stufen.length)).join('')}</select>`, 'schmal')}
+          ${zk.stufen.map((st, i) => feld(`Stufe ${i + 1}. Char.`, `<select data-zk="stufe" data-i="${i}" id="zk-stufe-${i}">${STUFEN.map(n => opt(n, n, st)).join('')}</select>`, 'schmal')).join('')}</div>`;
+    const ergebnis = fund === null ? '' : fund === false
+      ? '<p class="hinweis">Für diese Auswahl passt kein Gegner ins Budget. Probiere einen anderen Ort oder eine höhere Schwierigkeit.</p>'
+      : `<div class="geintrag"><p><b>${esc(fund.name)}</b></p><ul>${fund.gegner.map(y => `<li>${y.anzahl} × ${esc(y.m.name)} <span class="klein">(HG ${esc(y.m.hg.split(' ')[0])}, je ${y.ep.toLocaleString('de-DE')} EP)</span></li>`).join('')}</ul>
+          <p class="klein">${fund.ep.toLocaleString('de-DE')} von ${fund.budget.toLocaleString('de-DE')} EP Budget${fund.ep < fund.budget * .7 ? ' – für diesen Ort gibt es auf dieser Stufe nichts Stärkeres' : ''}</p>
+          <p><button class="primaer" data-gact="zk-nehmen">In die Gegnergruppe übernehmen</button></p></div>`;
+    return `<h4>Zufallsbegegnung</h4>
+      <p class="klein">Würfelt eine passende Gegnermischung aus. Das Budget folgt dem Spielleiterhandbuch 2024: Leicht, Mittel und Schwer entsprechen dort niedriger, mittlerer und hoher Schwierigkeit.</p>
+      ${party.length ? `<div class="zeile">${feld('Charaktere', `<select data-zk="quelle" id="zk-quelle">${opt('party', 'Importierte Gruppe (oben)', zk.quelle)}${opt('selbst', 'Stufen selbst wählen', zk.quelle)}</select>`)}</div>` : ''}
+      ${wer}
+      <div class="zeile">${feld('Schwierigkeit', `<select data-zk="grad" id="zk-grad">${Kampf.GRADE.map((n, i) => opt(i, n, zk.grad)).join('')}</select>`)}
+        ${feld('Ort', `<select data-zk="ort" id="zk-ort">${opt('', 'Völlig zufällig', zk.ort)}${Kampf.ORTE.map(o => opt(o, o, zk.ort)).join('')}</select>`)}
+        <button data-gact="zk-wuerfeln">${fund ? 'Neu würfeln' : 'Begegnung würfeln'}</button></div>
+      ${ergebnis}`;
   }
 
   // ---------- Bedienung ----------
@@ -319,6 +370,7 @@
       ${ABSCHNITTE.map(a => abschnitt(x, a)).join('')}
       <div class="zeile"><button class="primaer" data-gact="drucken">Wertekasten drucken</button><button data-gact="grp-dazu">Diesen Gegner zur Gruppe</button>${haken('breit', 'zweispaltig (für lange Wertekästen)', x.breit)}</div>
       <div id="gegnervorschau">${kasten(x)}</div>
+      <div id="zufallskampf">${zufallHtml()}</div>
       <div id="gegnergruppe">${gruppeHtml()}</div>`;
   }
 
@@ -326,6 +378,18 @@
   const fertig = () => { sichere(); setTimeout(zeichnen, 0); };
   document.addEventListener('change', e => {
     const el = e.target, pfad = el.dataset.g;
+    if (pfad === 'tpwurf') {
+      auswuerfeln = el.checked;
+      try { localStorage.setItem('dnd.gegnerTpWurf', auswuerfeln ? '1' : ''); } catch { /* gesperrt */ }
+      setTimeout(zeichnen, 0); return;
+    }
+    if (el.dataset.zk) {
+      const k = el.dataset.zk;
+      if (k === 'anzahl') zk.stufen = Array.from({ length: +el.value }, (_, i) => zk.stufen[i] ?? zk.stufen[zk.stufen.length - 1]);
+      else if (k === 'stufe') zk.stufen[+el.dataset.i] = +el.value;
+      else zk[k] = k === 'grad' ? +el.value : el.value;
+      fund = null; sichereZk(); setTimeout(zeichnen, 0); return;
+    }
     if (el.dataset.grp) {
       const eintrag = gruppe[+el.dataset.i];
       if (el.dataset.grp === 'anzahl') eintrag.anzahl = anzahlVon(el.value);
@@ -348,6 +412,9 @@
       else ziel[letzter] = wert;
       const eigen = { iniStufe: 'ini', tpAnzahl: 'tp' }[letzter] || (teile[0] === 'rw' || teile[0] === 'fert' ? pfad : teile[0] === 'att' && letzter === 'con' ? 'tp' : '');
       if (eigen) delete x.extra[eigen];
+      // Eigene TP werden nie überwürfelt; geänderte Grundwerte ersetzen die Würfelformel der Vorlage.
+      if (pfad === 'tp') x.tpFest = !!wert;
+      else if (['tpAnzahl', 'groesse', 'att.con'].includes(pfad)) delete x.tpf;
       // Ein selbst geschriebener Text behält seine Namen.
       if (letzter === 't') delete ziel.von;
     }
@@ -388,13 +455,22 @@
     else if (gact === 'weg') x[s].splice(+i, 1);
     else if (gact === 'hoch') { if (+i > 0) x[s].splice(+i - 1, 0, ...x[s].splice(+i, 1)); }
     else if (gact === 'drucken') { drucke(kasten(x)); return; }
+    else if (gact === 'zk-wuerfeln') {
+      fund = window.Kampf.erzeugen({ stufen: stufenJetzt(), grad: zk.grad, ort: zk.ort }, monster(), hg => EP[hg], DB.nachschlagen, zuletzt) || false;
+      zuletzt = fund?.name || '';
+    } else if (gact === 'zk-nehmen') {
+      if (gruppe.length && !confirm('Die bisherige Gegnergruppe wird ersetzt. Weiter?')) return;
+      gruppe = [];
+      fund.gegner.forEach(y => zurGruppe(ausVorlage(y.m), y.anzahl));
+    }
     else if (gact === 'grp-dazu') zurGruppe(x, 1);
     else if (gact === 'grp-vorlage') {
       const m = monster().find(y => y.name.toLowerCase() === wertVon('grp-vorlage').toLowerCase());
       if (!m) { alert('Bitte ein Monster aus der Vorschlagsliste wählen.'); return; }
       zurGruppe(ausVorlage(m), anzahlVon(wertVon('grp-neu-anzahl')));
       document.getElementById('grp-vorlage').value = '';
-    } else if (gact === 'grp-weg') { gruppe.splice(+i, 1); sichereGruppe(); }
+    } else if (gact === 'grp-wuerfeln') { gruppe.forEach(e => delete e.wuerfe); sichereGruppe(); }
+    else if (gact === 'grp-weg') { gruppe.splice(+i, 1); sichereGruppe(); }
     else if (gact === 'grp-leeren') {
       if (!confirm('Die ganze Gegnergruppe leeren?')) return;
       gruppe = []; sichereGruppe();
@@ -413,5 +489,10 @@
     window.print();
   }
 
-  window.Gegner = { html: neuZeichnen => { zeichnen = neuZeichnen; return html(); }, ausVorlage, kasten };
+  window.Gegner = { html: (neuZeichnen, charaktere = []) => {
+    zeichnen = neuZeichnen;
+    // Geänderte Gruppe: ein altes Würfelergebnis passt nicht mehr zum Budget.
+    if (JSON.stringify(charaktere) !== JSON.stringify(party)) { party = charaktere; fund = null; }
+    return html();
+  }, ausVorlage, kasten };
 })();

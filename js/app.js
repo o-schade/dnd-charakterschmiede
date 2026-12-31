@@ -1131,7 +1131,7 @@
       ${eigene.length && !voll ? `<p><select id="sl-eigene" aria-label="Gespeicherten Charakter hinzufügen"><option value="">Aus diesem Browser hinzufügen …</option>${eigene.map(x => option(x.id, x.name || 'Unbenannter Charakter', '')).join('')}</select></p>` : ''}
       ${gruppe.length ? `<div class="attribute">${gruppe.map(zeile).join('')}</div>` : ''}`) +
       karte('Übersicht für den Spielleiterschirm', '<p>Hier entsteht eine A4-Seite mit den wichtigsten Werten der Gruppe. Welche Angaben darauf kommen, ist noch offen.</p>') +
-      karte('Gegnergenerator', window.Gegner.html(render));
+      karte('Gegnergenerator', window.Gegner.html(render, gruppe.map(x => ({ name: x.name || 'Unbenannter Charakter', stufe: R.gesamtstufe(x) }))));
   }
 
   // Was wegen einer niedrigeren Stufe gerade nicht zählt.
