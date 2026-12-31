@@ -493,11 +493,68 @@
     fertig();
   });
 
+  // Verteilt die Wertekästen auf Seiten mit zwei Spalten, ohne einen Kasten zu teilen.
+  // Selbst verteilt statt per CSS-Spalten, weil Browser Kästen dort sonst trotzdem umbrechen.
+  function setzeSpalten(blatt) {
+    const ziel = blatt.querySelector('.gruppenblatt');
+    if (!ziel) return;
+    const teile = [...ziel.children];
+    blatt.classList.add('messen');
+    const mm = ziel.getBoundingClientRect().width / 190, hoechstens = 270 * mm, abstand = 6 * mm;
+    const messe = (t, breite) => {
+      const spalte = document.createElement('div');
+      spalte.className = 'gspalte' + breite;
+      ziel.appendChild(spalte).appendChild(t);
+      const h = () => t.getBoundingClientRect().height;
+      return { h, fertig: () => spalte.remove() };
+    };
+    const verkleinere = (t, h, bis) => { for (let zoom = .95; h() > hoechstens && zoom >= bis - .001; zoom -= .05) t.style.zoom = zoom.toFixed(2); };
+    const masse = teile.map(t => {
+      let m = messe(t, '');
+      verkleinere(t, m.h, .8);
+      let h = m.h(), ganz = false;
+      m.fertig();
+      // Zu lang für eine Spalte, ohne unlesbar zu werden: eigene Seite, beide Spalten nebeneinander.
+      if (h > hoechstens) {
+        ganz = true; t.style.zoom = '';
+        t.firstElementChild.classList.add('breit');
+        m = messe(t, ' ganz');
+        verkleinere(t, m.h, .6);
+        h = m.h(); m.fertig();
+      }
+      return { h, ganz };
+    });
+    blatt.classList.remove('messen');
+    ziel.textContent = '';
+    let seite, spalte, belegt = 0;
+    const neueSeite = () => { seite = ziel.appendChild(document.createElement('div')); seite.className = 'gseite'; };
+    // Die seitenfüllenden Kästen ans Ende, damit davor keine Spalte leer bleibt.
+    const folge = teile.map((t, i) => i).sort((a, b) => masse[a].ganz - masse[b].ganz);
+    folge.forEach(i => {
+      const t = teile[i], { h, ganz } = masse[i];
+      if (ganz) {
+        neueSeite();
+        spalte = seite.appendChild(document.createElement('div')); spalte.className = 'gspalte ganz';
+        spalte.appendChild(t);
+        seite = spalte = null;
+        return;
+      }
+      if (!spalte || belegt + abstand + h > hoechstens) {
+        if (!seite || seite.children.length === 2) neueSeite();
+        spalte = seite.appendChild(document.createElement('div')); spalte.className = 'gspalte';
+        belegt = -abstand;
+      }
+      spalte.appendChild(t);
+      belegt += abstand + h;
+    });
+  }
+
   function drucke(inhalt) {
     document.getElementById('gegnerdruck')?.remove();
     const blatt = document.body.appendChild(document.createElement('div'));
     blatt.id = 'gegnerdruck';
     blatt.innerHTML = inhalt;
+    setzeSpalten(blatt);
     document.body.classList.add('druck-gegner');
     window.addEventListener('afterprint', () => { document.body.classList.remove('druck-gegner'); blatt.remove(); }, { once: true });
     window.print();

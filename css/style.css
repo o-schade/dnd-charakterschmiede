@@ -440,14 +440,20 @@ details.gteil > summary { cursor: pointer; font-weight: 600; padding: .2rem 0; }
   body.druck-gegner .monsterkasten { margin: 0; border: 0; padding: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   body.druck-gegner .monsterkasten:not(.breit) { max-width: 90mm; }
   .monsterkasten p { break-inside: avoid; }
-  body.druck-gegner .gruppenblatt { columns: 2; column-gap: 8mm; }
-  body.druck-gegner .gruppenblatt .monsterkasten:not(.breit) { max-width: none; }
-  .gruppenteil { margin-bottom: 7mm; }
+  body.druck-gegner .gseite + .gseite { break-before: page; page-break-before: always; }
   body.druck-gegner .tpblatt { border-top: .3mm solid #999; padding-top: 3mm; }
   body.druck-gegner .tpblatt h2 { break-after: avoid; margin: 0 0 3mm; font: 700 14pt "Gill Sans", "Gill Sans MT", "Segoe UI", sans-serif; color: #1a1a1a; }
   body.druck-gegner .tpblatt > div { columns: 2; column-gap: 8mm; }
   body.druck-gegner .tpblatt .tpleiste { margin: 0 0 4mm; }
 }
+/* Wertekästen der Gruppe: je Seite zwei Spalten. Gilt auch beim Ausmessen am Bildschirm. */
+#gegnerdruck.messen { display: block; position: absolute; left: -9999px; top: 0; visibility: hidden; }
+#gegnerdruck .gruppenblatt { width: 190mm; }
+.gseite { display: flex; align-items: flex-start; gap: 8mm; }
+.gspalte { width: 91mm; }
+.gspalte.ganz { width: 190mm; }
+.gruppenteil { display: flow-root; margin-bottom: 6mm; }
+#gegnerdruck .gruppenteil .monsterkasten { max-width: none; margin: 0; border: 0; padding: 0; }
 /* TP-Kästchen der Gegnergruppe */
 .tpleiste { break-inside: avoid; margin-top: 2.5mm; font: 9pt/1.2 "Gill Sans", "Gill Sans MT", "Segoe UI", sans-serif; color: #1a1a1a; }
 .tpleiste p { margin: 0 0 1mm; }
