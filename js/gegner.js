@@ -50,18 +50,28 @@
   const tpWert = x => Math.max(1, zahl(x.tp || tpSchnitt(x), 1));
   let auswuerfeln = false;
   try { auswuerfeln = localStorage.getItem('dnd.gegnerTpWurf') === '1'; } catch { /* gesperrt: Standardwerte */ }
+  // Gewürfelte TP bleiben höchstens 30 % unter oder über dem Standardwert.
+  const tpGrenzen = x => [Math.ceil(tpWert(x) * 7 / 10), Math.floor(tpWert(x) * 13 / 10)];
   // Würfelt die Trefferwürfel des Monsters; selbst festgelegte TP bleiben, wie sie sind.
   function wuerfleTp(x) {
     const f = !x.tpFest && /(\d+)W(\d+)\s*(?:([+−–-])\s*(\d+))?/.exec(x.tpf || tpFormel(x));
     if (!f) return tpWert(x);
-    let summe = f[4] ? (f[3] === '+' ? +f[4] : -f[4]) : 0;
-    for (let i = 0; i < +f[1]; i++) summe += 1 + Math.floor(Math.random() * +f[2]);
-    return Math.max(1, summe);
+    const [min, max] = tpGrenzen(x);
+    let summe = 0;
+    // Außerhalb der Grenzen wird neu gewürfelt; der Deckel fängt Formeln ab, die nicht zum Standardwert passen.
+    for (let versuch = 0; versuch < 50; versuch++) {
+      summe = f[4] ? (f[3] === '+' ? +f[4] : -f[4]) : 0;
+      for (let i = 0; i < +f[1]; i++) summe += 1 + Math.floor(Math.random() * +f[2]);
+      if (summe >= min && summe <= max) return summe;
+    }
+    return Math.min(max, Math.max(min, summe));
   }
   // Jeder Gegner behält seinen Wurf, auch wenn die Anzahl geändert wird.
   function tpListe(e) {
     if (!auswuerfeln) return Array(e.anzahl).fill(tpWert(e.x));
-    e.wuerfe ||= [];
+    const [min, max] = tpGrenzen(e.x);
+    // Früher gespeicherte Würfe außerhalb der Grenzen werden ersetzt.
+    e.wuerfe = (e.wuerfe || []).map(w => (e.x.tpFest || (w >= min && w <= max) ? w : wuerfleTp(e.x)));
     while (e.wuerfe.length < e.anzahl) e.wuerfe.push(wuerfleTp(e.x));
     return e.wuerfe.slice(0, e.anzahl);
   }
@@ -263,7 +273,7 @@
     return `<h4>Gegnergruppe${koepfe ? ` (${koepfe} Gegner)` : ''}</h4>
       <p class="klein">Stelle mehrere Gegner zusammen und drucke ihre Wertekästen in einem Dokument, mit TP-Kästchen zum Ankreuzen für jeden einzelnen Gegner. Für eine PDF im Druckdialog „Als PDF speichern“ wählen.</p>
       <div class="zeile">${feld(`Monster direkt hinzufügen (${namen.length})`, '<input type="text" list="g-monster" id="grp-vorlage" placeholder="z. B. Goblin">', 'gsuche')}${feld('Anzahl', `<input type="number" min="1" max="${GRUPPE_MAX}" id="grp-neu-anzahl" value="1">`, 'schmal')}<button data-gact="grp-vorlage">Zur Gruppe</button></div>
-      ${gruppe.length ? `<p>${haken('tpwurf', 'TP für jeden Gegner auswürfeln (statt Standardwert)', auswuerfeln)}${auswuerfeln ? ' <button data-gact="grp-wuerfeln">TP neu würfeln</button>' : ''}</p>` : ''}
+      ${gruppe.length ? `<p>${haken('tpwurf', 'TP für jeden Gegner auswürfeln (höchstens 30 % über oder unter dem Standardwert)', auswuerfeln)}${auswuerfeln ? ' <button data-gact="grp-wuerfeln">TP neu würfeln</button>' : ''}</p>` : ''}
       ${zeilen}
       ${gruppe.length ? '<p><button class="primaer" data-gact="grp-drucken">Gruppe drucken / als PDF</button> <button data-gact="grp-leeren">Gruppe leeren</button></p>' : ''}`;
   }
