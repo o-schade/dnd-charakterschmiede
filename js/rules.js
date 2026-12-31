@@ -654,10 +654,13 @@
     return { rk, ruestung, schild, hatSchild, koerper, tempo, warnungen };
   }
 
-  function angriffe(c, att, inv) {
+  // Kampfkünste gelten nur ohne getragene Rüstung und ohne ausgerüsteten Schild.
+  const kampfkunstKlasse = (c, aus) => !aus.ruestung && !aus.schild && c.klassen.find(k => k.id === 'moench');
+
+  function angriffe(c, att, inv, aus) {
     const pb = uebungsbonus(gesamtstufe(c));
     const stile = talentListe(c).map(t => t.name);
-    const mo = c.klassen.find(k => k.id === 'moench');
+    const mo = kampfkunstKlasse(c, aus);
     const kampfkunst = mo ? klasse('moench').werte['Kampfkünste'][mo.stufe - 1] : null;
     const meister = c.klassen.flatMap(k => k.wahlen.meisterschaft || []);
     const zeilen = uniq(inv.items.map(i => i.name)).map(n => DB.gegenstandMap.get(n)).filter(g => g?.waffe).map(g => {
@@ -678,7 +681,8 @@
     });
     const unbewaffnet = kampfkunst ? Math.max(mod(att.str), mod(att.dex)) : mod(att.str);
     const sp = spezies(c), art = sp?.unbewaffnetArt || 'Wucht';
-    zeilen.push({ name: 'Waffenloser Schlag', angriff: vz(unbewaffnet + pb), schaden: kampfkunst ? `${kampfkunst}${unbewaffnet ? ' ' + vz(unbewaffnet) : ''} ${art}` : `${Math.max(0, 1 + mod(att.str))} ${art}`, notiz: '' });
+    zeilen.push({ name: 'Waffenloser Schlag', angriff: vz(unbewaffnet + pb), schaden: kampfkunst ? `${kampfkunst}${unbewaffnet ? ' ' + vz(unbewaffnet) : ''} ${art}` : `${Math.max(0, 1 + mod(att.str))} ${art}`,
+      notiz: !mo && c.klassen.some(k => k.id === 'moench') ? 'ohne Kampfkünste (Rüstung/Schild)' : '' });
     if (sp?.angriff) {
       const a = sp.angriff, m = mod(att[a.attr]);
       zeilen.push({ name: a.name, angriff: vz(unbewaffnet + pb), schaden: `${a.wuerfel}${m ? ' ' + vz(m) : ''} ${a.art}`, notiz: a.notiz });
@@ -695,7 +699,7 @@
 
   // Zielsicherer Schlag: Angriff mit einer geübten Waffe, aber mit dem Attribut zum Zauberwirken.
   // Liefert je Waffe die fertige Zeile; ohne den Zaubertrick nichts. Bei mehreren Quellen zählt das beste Attribut.
-  function zielsichererSchlag(c, att, inv) {
+  function zielsichererSchlag(c, att, inv, aus) {
     const name = kanon('Zielsicherer Schlag');
     const hat = liste => [].concat(liste || []).some(n => n && kanon(n) === name);
     if (!hat(alleZauber(c).map(z => z.name))) return [];
@@ -715,7 +719,7 @@
     const extra = stufe >= 17 ? 3 : stufe >= 11 ? 2 : stufe >= 5 ? 1 : 0;
     const stile = talentListe(c).map(t => t.name);
     const meister = c.klassen.flatMap(k => k.wahlen.meisterschaft || []);
-    const mo = c.klassen.find(k => k.id === 'moench');
+    const mo = kampfkunstKlasse(c, aus);
     return uniq(inv.items.map(i => i.name)).map(n => DB.gegenstandMap.get(n)).filter(g => g?.waffe && waffeGeuebt(c, g.waffe)).map(g => {
       const w = g.waffe;
       let wuerfel = w.schaden;
@@ -788,7 +792,7 @@
     return {
       att, stufe, pb, inv, aus, fertigkeiten, rettung, talente, init, tp,
       passiv: 10 + fertigkeiten.find(f => f.name === 'Wahrnehmung').wert,
-      angriffe: angriffe(c, att, inv), zielsicher: zielsichererSchlag(c, att, inv), zauberwerte, plaetze: plaetze(c), zauber: alleZauber(c),
+      angriffe: angriffe(c, att, inv, aus), zielsicher: zielsichererSchlag(c, att, inv, aus), zauberwerte, plaetze: plaetze(c), zauber: alleZauber(c),
       werkzeuge: werkzeuge(c), uebungen: ruestungsuebungen(c), sprachen: sprachen(c)
     };
   }
