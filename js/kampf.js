@@ -6,6 +6,15 @@
   const GRADE = ['Leicht', 'Mittel', 'Schwer'];
   const ORTE = ['Stadt', 'Wald', 'Grasland', 'Hügel', 'Gebirge', 'Sumpf', 'Wüste', 'Arktis', 'Küste', 'Gewässer', 'Unterreich', 'Gruft', 'Untere Ebenen'];
 
+  // Bevorzugte Art: [Anzeige, Muster in der Typzeile des Wertekastens].
+  const ARTEN = [['Humanoide', /Humanoide/], ['Tiere und Bestien', /Tier(e|es)?(?![a-zäöü])/], ['Monstrositäten', /Monstrosität/], ['Untote', /Untote/], ['Unholde', /Unhold/], ['Drachen', /Drache/], ['Feenwesen und Goblins', /Feenwesen/],
+    ['Riesen', /Riese(?![a-zäöü])/], ['Elementare', /Elementar/], ['Aberrationen', /Aberration/], ['Konstrukte', /Konstrukt/], ['Pflanzen und Pilze', /Pflanze/], ['Schleime', /Schlick/], ['Celestische Wesen', /elestisch/]];
+  // Nur die Typzeile vor dem Zusatz in Klammern und der Gesinnung zählt.
+  const hatArt = (m, arten) => {
+    const typ = (m.typ || '').replace(/\(.*?\)/g, '').replace(/,[^,]*$/, '');
+    return ARTEN.some(([name, muster]) => arten.includes(name) && muster.test(typ));
+  };
+
   // Bande: Name, Orte, Mitglieder als [Monster, mindestens, höchstens]. „a|b“: zweite Schreibweise, falls die erste fehlt.
   const B = (name, orte, ...teile) => ({ name, orte: orte.split(','), teile });
   const GOBLIN = 'Goblin-Krieger|Goblinkrieger', GNOLL = 'Gnoll-Krieger|Gnollkrieger';
@@ -118,8 +127,8 @@
     return orte;
   }
 
-  // wahl: { stufen: [3, 3, 4], grad: 0–2, ort: '' (alles) oder ein Eintrag aus ORTE }
-  function erzeugen({ stufen, grad, ort }, monster, epVon, nachschlagen = [], meiden = '') {
+  // wahl: { stufen: [3, 3, 4], grad: 0–2, ort: '' (alles) oder aus ORTE, arten: [] (egal) oder mehrere aus ARTEN }
+  function erzeugen({ stufen, grad, ort, arten = [] }, monster, epVon, nachschlagen = [], meiden = '') {
     const budget = stufen.reduce((s, st) => s + BUDGET[Math.min(20, Math.max(1, st)) - 1][grad], 0);
     const maxKoepfe = Math.min(24, stufen.length * 3), hgMax = Math.max(...stufen);
     const nachName = new Map(monster.map(m => [m.name, m]));
@@ -137,6 +146,8 @@
     const orte = lebensraeume(nachschlagen, monster);
     const einzeln = [...orte].filter(([n, wo]) => (ort ? wo.includes(ort) : true) && erlaubt(nachName.get(n)))
       .map(([n]) => ({ name: n, teile: [teil(nachName.get(n), 1, 8)], rudel: true }));
+    // Mit Vorliebe auch Rudel aus den Bandenmitgliedern, damit die Art ohne Monsterhandbuch nicht zu kurz kommt.
+    if (arten.length) for (const b of banden) for (const t of b.teile) if (hatArt(t.m, arten) && !einzeln.some(e => e.name === t.m.name)) einzeln.push({ name: t.m.name, teile: [{ ...t, min: 1, max: 8 }], rudel: true });
     const versuche = liste => liste.flatMap(b => {
       const e = [0, 1, 2, 3].map(() => fuellen(b.teile, budget, maxKoepfe)).filter(Boolean);
       return e.length ? [{ name: b.name, rudel: b.rudel, e }] : [];
@@ -149,13 +160,24 @@
       const best = Math.max(...alle.flatMap(b => b.e.map(x => x.ep)));
       wahl = alle.map(b => ({ ...b, e: b.e.filter(x => x.ep >= best * .9) })).filter(b => b.e.length);
     }
+    // Vorliebe: möglichst Mischungen, in denen die gewählten Arten überwiegen, sonst wenigstens vorkommen.
+    let passend = true;
+    if (arten.length) {
+      const anteil = x => x.gegner.reduce((s, g) => s + (hatArt(g.m, arten) ? g.anzahl * g.ep : 0), 0) / x.ep;
+      const mit = min => alle.map(b => ({ ...b, e: b.e.filter(x => anteil(x) > min && x.ep >= budget * .5) })).filter(b => b.e.length);
+      const treffer = [mit(.8), mit(.5), mit(0)].find(l => l.length) || alle.map(b => ({ ...b, e: b.e.filter(x => anteil(x) > 0) })).filter(b => b.e.length);
+      if (treffer.length) {
+        const nah = treffer.map(b => ({ ...b, e: b.e.filter(x => x.ep >= budget * .7) })).filter(b => b.e.length);
+        wahl = nah.length ? nah : treffer;
+      } else passend = false;
+    }
     if (wahl.length > 1) wahl = wahl.filter(b => b.name !== meiden);
     // Gemischte Banden kommen weit häufiger dran als einzelne Arten.
     const gemischt = wahl.filter(b => !b.rudel), rudel = wahl.filter(b => b.rudel);
     const b = eins(gemischt.length && (!rudel.length || Math.random() < .8) ? gemischt : rudel);
     const mehrere = b.e.filter(x => x.gegner.reduce((s, g) => s + g.anzahl, 0) > 1);
-    return { name: b.name, budget, ...eins(mehrere.length && Math.random() < .85 ? mehrere : b.e) };
+    return { name: b.name, budget, passend, ...eins(mehrere.length && Math.random() < .85 ? mehrere : b.e) };
   }
 
-  window.Kampf = { erzeugen, GRADE, ORTE, BANDEN };
+  window.Kampf = { erzeugen, GRADE, ORTE, BANDEN, ARTEN: ARTEN.map(a => a[0]) };
 })();

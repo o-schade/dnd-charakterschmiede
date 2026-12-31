@@ -289,7 +289,7 @@
 
   // ---------- Zufallsbegegnung ----------
   let party = [], fund = null, zuletzt = '';
-  let zk = { quelle: 'party', stufen: [1, 1, 1, 1], grad: 1, ort: '' };
+  let zk = { quelle: 'party', stufen: [1, 1, 1, 1], grad: 1, ort: '', arten: [] };
   try { zk = Object.assign(zk, JSON.parse(localStorage.getItem('dnd.zufallskampf'))); } catch { /* kaputter Speicher: Vorgaben */ }
   const sichereZk = () => { try { localStorage.setItem('dnd.zufallskampf', JSON.stringify(zk)); } catch { /* Speicher voll oder gesperrt */ } };
   const ausParty = () => zk.quelle === 'party' && party.length > 0;
@@ -306,11 +306,13 @@
       ? '<p class="hinweis">Für diese Auswahl passt kein Gegner ins Budget. Probiere einen anderen Ort oder eine höhere Schwierigkeit.</p>'
       : `<div class="geintrag"><p><b>${esc(fund.name)}</b></p><ul>${fund.gegner.map(y => `<li>${y.anzahl} × ${esc(y.m.name)} <span class="klein">(HG ${esc(y.m.hg.split(' ')[0])}, je ${y.ep.toLocaleString('de-DE')} EP)</span></li>`).join('')}</ul>
           <p class="klein">${fund.ep.toLocaleString('de-DE')} von ${fund.budget.toLocaleString('de-DE')} EP Budget${fund.ep < fund.budget * .7 ? ' – für diesen Ort gibt es auf dieser Stufe nichts Stärkeres' : ''}</p>
+          ${fund.passend ? '' : `<p class="hinweis">Für diesen Ort und diese Stufe gibt es keine Gegner der gewählten Art, deshalb eine andere Mischung.</p>`}
           <p><button class="primaer" data-gact="zk-nehmen">In die Gegnergruppe übernehmen</button></p></div>`;
     return `<h4>Zufallsbegegnung</h4>
       <p class="klein">Würfelt eine passende Gegnermischung aus. Das Budget folgt dem Spielleiterhandbuch 2024: Leicht, Mittel und Schwer entsprechen dort niedriger, mittlerer und hoher Schwierigkeit.</p>
       ${party.length ? `<div class="zeile">${feld('Charaktere', `<select data-zk="quelle" id="zk-quelle">${opt('party', 'Importierte Gruppe (oben)', zk.quelle)}${opt('selbst', 'Stufen selbst wählen', zk.quelle)}</select>`)}</div>` : ''}
       ${wer}
+      <fieldset class="zufallbuecher"><legend>Bevorzugte Gegner (keine Auswahl = egal)</legend>${Kampf.ARTEN.map((a, i) => `<label><input type="checkbox" data-zk="art" data-art="${esc(a)}" id="zk-art-${i}"${zk.arten.includes(a) ? ' checked' : ''}> ${esc(a)}</label>`).join('')}</fieldset>
       <div class="zeile">${feld('Schwierigkeit', `<select data-zk="grad" id="zk-grad">${Kampf.GRADE.map((n, i) => opt(i, n, zk.grad)).join('')}</select>`)}
         ${feld('Ort', `<select data-zk="ort" id="zk-ort">${opt('', 'Völlig zufällig', zk.ort)}${Kampf.ORTE.map(o => opt(o, o, zk.ort)).join('')}</select>`)}
         <button data-gact="zk-wuerfeln">${fund ? 'Neu würfeln' : 'Begegnung würfeln'}</button></div>
@@ -411,6 +413,7 @@
       const k = el.dataset.zk;
       if (k === 'anzahl') zk.stufen = Array.from({ length: +el.value }, (_, i) => zk.stufen[i] ?? zk.stufen[zk.stufen.length - 1]);
       else if (k === 'stufe') zk.stufen[+el.dataset.i] = +el.value;
+      else if (k === 'art') zk.arten = el.checked ? [...zk.arten, el.dataset.art] : zk.arten.filter(a => a !== el.dataset.art);
       else zk[k] = k === 'grad' ? +el.value : el.value;
       fund = null; sichereZk(); setTimeout(zeichnen, 0); return;
     }
@@ -480,7 +483,7 @@
     else if (gact === 'hoch') { if (+i > 0) x[s].splice(+i - 1, 0, ...x[s].splice(+i, 1)); }
     else if (gact === 'drucken') { drucke(kasten(x)); return; }
     else if (gact === 'zk-wuerfeln') {
-      fund = window.Kampf.erzeugen({ stufen: stufenJetzt(), grad: zk.grad, ort: zk.ort }, monster(), hg => EP[hg], DB.nachschlagen, zuletzt) || false;
+      fund = window.Kampf.erzeugen({ stufen: stufenJetzt(), grad: zk.grad, ort: zk.ort, arten: zk.arten }, monster(), hg => EP[hg], DB.nachschlagen, zuletzt) || false;
       zuletzt = fund?.name || '';
     } else if (gact === 'zk-nehmen') {
       if (gruppe.length && !confirm('Die bisherige Gegnergruppe wird ersetzt. Weiter?')) return;
